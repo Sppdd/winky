@@ -2,7 +2,7 @@
 `node rec.mjs http://localhost:8791/` running beside it. Run with the ear's venv:
     ../../ear/.venv/bin/python director.py      ->  out/winky-demo.mp4
 Every voice answer goes through the ear's own recogniser and speaker check (voice.py); narration is
-macOS `say`. The soundtrack is mixed afterwards from the wall-clock times logged here.
+Kokoro (kokoro_tts.py). The soundtrack is mixed afterwards from the wall-clock times logged here.
 """
 import hashlib, json, os, re, subprocess, sys, threading, time, urllib.parse, urllib.request
 import voice
@@ -10,7 +10,7 @@ import voice
 HERE = voice.HERE
 OUT = voice.OUT
 B, R = "http://localhost:8791", "http://127.0.0.1:8795"
-NARRATOR, WINKY = "Daniel (English (UK))", "Samantha (English (US))"
+NARRATOR, WINKY = "af_heart", "af_bella"  # Kokoro voices; af_heart narrated Balance Bot too
 SSH = ["ssh", "-o", "StrictHostKeyChecking=no", "-p", "2223", "-i", os.path.expanduser("~/.qmora/ssh/id_ed25519"), "root@localhost"]
 QDIR = "/data/home/root/qmora/winky"
 FRAMES = os.path.join(OUT, "frames")
@@ -55,9 +55,9 @@ def dur(f):
 
 def render(text, voice_name, rate=None):
     h = hashlib.sha1(f"{voice_name}|{rate}|{text}".encode()).hexdigest()[:12]
-    f = os.path.join(OUT, f"n_{h}.aiff")
+    f = os.path.join(OUT, f"n_{h}.wav")
     if not os.path.exists(f):
-        subprocess.run(["say", "-v", voice_name, *(["-r", str(rate)] if rate else []), "-o", f, text], check=True)
+        subprocess.run([voice.KPY, os.path.join(HERE, "kokoro_tts.py"), voice_name, str(rate or 1.0), f, text], check=True)
     return f, dur(f)
 
 
@@ -67,7 +67,7 @@ def play(f, vol=1.0):
 
 def say(text, cap=None, wait=True, pad=0.35):
     """Narrate: caption on screen, audio logged; returns when done (or at once with wait=False)."""
-    f, d = render(text, NARRATOR, 182)
+    f, d = render(text, NARRATOR, 1.1)
     js(f"stage.caption({esc(cap if cap is not None else text)})")
     play(f)
     end = time.time() + d + pad
@@ -128,9 +128,9 @@ def prep_voices():
         for w in ("yes", "no"):
             n = f"v_{who}_{w}"
             voice.speak(w, v, n)
-            CLIPS[(who, w)] = (os.path.join(OUT, n + ".aiff"), n)
+            CLIPS[(who, w)] = (os.path.join(OUT, n + ".k.wav"), n)
     for side in ("Right", "Left"):
-        CLIPS[("winky", side)] = render(f"{side} turn ahead. Signal?", WINKY, 175)[0]
+        CLIPS[("winky", side)] = render(f"{side} turn ahead. Signal?", WINKY, 1.0)[0]
 
 
 def winky_asks(s):
@@ -193,15 +193,14 @@ def show():
 
     # ---- 0. Title -------------------------------------------------------------------------
     say("Drivers skip the turn signal on about a quarter of their turns. Winky is a turn signal assistant on QNX 8.0. "
-        "An assistant, never a replacement: the stalk always wins, and with Winky off, the car is a normal car.", cap="")
+        "It assists, it never replaces: the stalk always wins.", cap="")
     js("stage.card('arch')")
-    say("Three small AIs: offline speech, a voiceprint check, and a neural network on QNX that predicts the turn. "
-        "The signal itself runs in QNX real-time threads.", cap="")
+    say("Three small AIs: offline speech, a voiceprint check, and a neural network on QNX that predicts the turn.", cap="")
     js("stage.card(null)")
 
     # ---- 1. A turn, a passenger, the driver -----------------------------------------------
     js("stage.chapter('1 · Only the driver’s voice')")
-    say("A real route through Baghdad. A right turn is coming, so Winky asks one short question.")
+    say("A right turn is coming, so Winky asks one question.")
     js("stage.caption('')")
     drive(984, 2)
     s = wait_for(lambda s: s["phase"] == "prompt")
@@ -210,8 +209,7 @@ def show():
     answer("passenger", "yes")
     time.sleep(0.3)
     answer("driver", "yes")
-    say("A second voice said yes first: its voiceprint doesn't match, so it's ignored. "
-        "The driver's yes counts, and QNX blinks the right indicator.", pad=0.1)
+    say("A second voice said yes first, and is ignored. The driver's yes counts, and QNX blinks the lamp.", pad=0.1)
     wait_for(lambda s: s["phase"] in ("cancelled", "idle", "done") and s["lamp"] == "off", 30)
     say("Turn done. Winky switches it off by itself.")
     cmd("pause"); js("stage.clear()")
@@ -236,10 +234,9 @@ def show():
 
     # ---- 3. The intent AI -----------------------------------------------------------------
     js("stage.chapter('3 · The intent AI on QNX')")
-    say("A neural network on QNX reads speed and heading ten times a second. "
-        "This time the driver isn't slowing down for the fork.")
+    say("A neural network on QNX reads speed and heading. This driver isn't slowing for the fork.")
     js("stage.caption('')")
-    since = last_event(st(), "intent_quiet")
+    s0 = st(); since = last_event(s0, "intent_quiet"); since_r = last_event(s0, "reroute")
     cmd("pause"); get("/intent?cmd=off&src=stalk"); cmd("seek", s=1816.1); cmd("deviate"); cmd("speed", x=1); cmd("play")
     s = wait_for(lambda s: s["phase"] == "prompt")
     winky_asks(s)
@@ -247,16 +244,16 @@ def show():
     log("ai", f'p(turn) = {s["intent"]["p_turn"]:.2f} → <span class=no>question withdrawn</span>')
     answer("driver", "yes")
     say("The AI takes the question back, but the driver says yes anyway, and the driver wins.", pad=0.1)
-    s = wait_for(lambda s: s["phase"] == "rerouting" or s["car"]["off_route"], 30)
+    s = wait_for(lambda s: s["phase"] == "rerouting" or s["car"]["off_route"] or last_event(s, "reroute") > since_r, 30)
     log("qnx", "driver went straight → signal cancelled, rerouting")
     say("Then they go straight on. The signal would now mislead other drivers, so QNX cancels it, and Winky reroutes.")
     cmd("pause"); js("stage.clear()"); js("stage.chapter('')"); js("stage.caption('')")
 
     # ---- Why QNX --------------------------------------------------------------------------
     js("stage.card('why')")
-    say("Why QNX? A turn signal is a promise to everyone around you, so its timing can't depend on what else is running. "
-        "QNX gives the blink a hard priority above everything else. The AI uses message passing, so it can never slow the logic. "
-        "The lamp is a resource manager with one writer. And every part is its own process, so any of them can die alone.", cap="")
+    say("Why QNX? A turn signal is a promise, so its timing can't depend on what else is running. "
+        "The blink has a hard priority above everything. The AI uses message passing, so it can't slow the logic. "
+        "The lamp has exactly one writer. And every part is its own process.", cap="")
     js("stage.card(null)")
 
     # ---- 4. Under load --------------------------------------------------------------------
@@ -268,9 +265,8 @@ def show():
     s = wait_for(lambda s: s["phase"] == "prompt")
     winky_asks(s)
     answer("driver", "yes")
-    say("Now every processor core is flooded with busy work. The blink thread sits above it, "
-        "so the period holds within a millisecond of its target, "
-        "and the lamp switches on in hundredths of a millisecond.", cap="Engineer view: live numbers from QNX")
+    say("Every core is now flooded with busy work. The blink sits above it, and holds within a millisecond of its target.",
+        cap="Engineer view: live numbers from QNX")
     s = st(); b = s["metrics"]["blink_period_ms"]; c = s["metrics"]["confirm_to_lamp_ms"]
     log("qnx", f"blink {b['min']:.2f}–{b['max']:.2f} ms (n {b['n']}) · confirm→lamp {c['max']:.3f} ms")
     print(f"load: blink {b}  confirm {c}")
@@ -308,7 +304,7 @@ def show():
 
 def build():
     fr = [l.split() for l in open(os.path.join(FRAMES, "frames.txt")) if l.strip()]
-    t0 = float(fr[0][1]); HOLD = 5.0  # end card stays up
+    t0 = float(fr[0][1]); HOLD = 3.0  # end card stays up
     total = float(fr[-1][1]) - t0 + HOLD
     with open(os.path.join(OUT, "concat.txt"), "w") as f:
         for (a, ta), (_, tb) in zip(fr, fr[1:] + [(None, str(float(fr[-1][1]) + HOLD))]):

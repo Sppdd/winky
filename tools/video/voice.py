@@ -1,11 +1,12 @@
-"""Speech for the demo video: macOS `say` voices go through the ear's own recognizer and speaker check."""
+"""Speech for the demo video: Kokoro voices go through the ear's own recognizer and speaker check."""
 import json, os, subprocess, sys, wave
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "ear"))
 import ear  # noqa: E402
 
 OUT = os.path.join(HERE, "out")
-DRIVER_VOICE, PASSENGER_VOICE = "Eddy (English (US))", "Flo (English (US))"
+DRIVER_VOICE, PASSENGER_VOICE = "am_michael", "bf_emma"  # Kokoro voices
+KPY = os.path.expanduser("~/Developer/qMora/kokoro/.venv/bin/python")
 _models = None
 
 
@@ -19,10 +20,9 @@ def models():
 
 
 def speak(text, voice, name, rate=None, wav=True):
-    """Render `text` to out/name.wav (16 kHz mono, what the ear hears) and out/name.aiff (for the soundtrack)."""
-    aiff = os.path.join(OUT, name + ".aiff")
-    r = ["-r", str(rate)] if rate else []
-    subprocess.run(["say", "-v", voice, *r, "-o", aiff, text], check=True)
+    """Render `text` with Kokoro to out/name.k.wav (soundtrack) and out/name.wav (16 kHz mono, what the ear hears)."""
+    aiff = os.path.join(OUT, name + ".k.wav")  # soundtrack copy (24 kHz)
+    subprocess.run([KPY, os.path.join(HERE, "kokoro_tts.py"), voice, str(rate or 1.0), aiff, text], check=True)
     if wav:
         subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", aiff, "-ar", "16000", "-ac", "1",
                         "-sample_fmt", "s16", os.path.join(OUT, name + ".wav")], check=True)
@@ -51,7 +51,7 @@ def hear(name, driver, threshold=0.75):
 def enroll(path=os.path.join(OUT, "driver.json")):
     files = []
     for phrase in ear.ENROLL:
-        for i, rate in enumerate((150, 180, 210)):
+        for i, rate in enumerate((0.85, 1.0, 1.15)):
             n = f"enroll_{phrase.replace(' ', '_')}_{i}"
             speak(phrase, DRIVER_VOICE, n, rate)
             files.append(os.path.join(OUT, n + ".wav"))

@@ -83,7 +83,7 @@ The intent model was trained on 4000 simulated approaches (`tools/sim_drives.py`
 
 ## Accomplishments that we're proud of
 
-- With every CPU core busy, the blink holds within a millisecond of its 667 ms target. The video shows 666.98–667.48 ms while the Mac is also recording.
+- With every CPU core busy, the blink holds within a millisecond of its 667 ms target. In the video it stays within 1 ms while the Mac is also recording.
 - Confirm → lamp takes hundredths of a millisecond, and cancel takes about 0.01 ms (emulator figures).
 - Every failure is safe:
   - The ear dies → quiet.
@@ -173,10 +173,10 @@ No microphone: ./run.sh --no-mic (keys y/n = answer, a/d/s = stalk). Fault tests
 
 ```
 - QNX SDP 8.0 + qcc: all target code is C built with qcc -Vgcc_ntoaarch64le (Makefile) and runs on a QNX 8.0 QEMU aarch64le target. The whole demo video is a live recording of that target.
-- Resource manager: src/lampd.c main() (line 70), resmgr_attach of /dev/indicator; custom io_open() (line 49) returns EBUSY to a second writer. Demo 2:31–2:36: "echo R1 > /dev/indicator" -> "Resource busy".
-- SCHED_FIFO priorities + timer pulses: src/winky.c start() (line 732) creates threads with PTHREAD_EXPLICIT_SCHED; blink() (line 168) is driven by a timer pulse at priority 40, above the logic (35), replay (30) and HTTP (12) threads. Demo 2:06–2:22: every core loaded at priority 20 by hog() (line 448); the blink holds 666.98–667.48 ms on screen.
-- Neutrino message passing: logic() (line 427) receives commands on a ChannelCreate(_NTO_CHF_PRIVATE | _NTO_CHF_FIXED_PRIORITY) channel (line 758), so a request from the low-priority HTTP thread is handled at 35. The AI process src/intentd.c main() (line 60) uses name_open + MsgSend to the winky intent_srv() (src/winky.c line 462, name_attach); the disconnect pulse marks it dead. Demo 1:06–1:42: the AI withdraws a question live; 2:27–2:32: slay intentd, then it reconnects.
-- Process isolation: ear (host), intentd and lampd are separate processes; if the ear's heartbeat stops, Winky goes quiet within about 1 s. Demo 2:23.
+- Resource manager: src/lampd.c main() (line 70), resmgr_attach of /dev/indicator; custom io_open() (line 49) returns EBUSY to a second writer. Demo 2:33–2:39: "echo R1 > /dev/indicator" -> "Resource busy".
+- SCHED_FIFO priorities + timer pulses: src/winky.c start() (line 732) creates threads with PTHREAD_EXPLICIT_SCHED; blink() (line 168) is driven by a timer pulse at priority 40, above the logic (35), replay (30) and HTTP (12) threads. Demo 2:02–2:22: every core loaded at priority 20 by hog() (line 448); the blink stays within 1 ms of its 667 ms target on screen.
+- Neutrino message passing: logic() (line 427) receives commands on a ChannelCreate(_NTO_CHF_PRIVATE | _NTO_CHF_FIXED_PRIORITY) channel (line 758), so a request from the low-priority HTTP thread is handled at 35. The AI process src/intentd.c main() (line 60) uses name_open + MsgSend to the winky intent_srv() (src/winky.c line 462, name_attach); the disconnect pulse marks it dead. Demo 1:05–1:45: the AI withdraws a question live; 2:27–2:33: slay intentd, then it reconnects.
+- Process isolation: ear (host), intentd and lampd are separate processes; if the ear's heartbeat stops, Winky goes quiet within about 1 s. Demo 2:22.
 - ClockCycles timing: cc_ms() (src/winky.c line 111) measures confirm->lamp and cancel times shown in the engineer view.
 - qMora (third-party open-source Mac app) was used to run the SDP's qcc and the QEMU target from macOS.
 ```
@@ -199,7 +199,7 @@ Leave empty: there is no codelab entry.
 - Claude Code (Anthropic, Claude Opus models): wrote most of the code (the QNX C programs, the ear, the dashboard, the training and fault-test scripts), the README and this text, under my direction. It also ran the builds and tests on the QNX target through qMora's MCP server, and recorded the demo video with a script (headless Chrome capture of the live dashboard).
 - What I did: chose the idea and the rules. Winky must be an assistant, never a replacement; the stalk always wins; only the driver's voice counts; the intent AI comes after the core works. I picked the dashboard design from mockups, tested the ear with my own microphone (which found the accent bug), and reviewed the results.
 - AI inside the product (not development tools): Vosk offline speech recognition and the Vosk speaker model (pretrained, open source), and our own small intent network, trained on simulated drives.
-- Voices in the video are macOS speech synthesis (narrator, Winky, driver and a second voice). The driver's and the second voice's answers go through the real ear code (recognition + voiceprint check).
+- Voices in the video are Kokoro neural text-to-speech (open-source kokoro-onnx; narrator af_heart, Winky af_bella, driver am_michael, second voice bf_emma). The driver's and the second voice's answers go through the real ear code (recognition + voiceprint check).
 - Visuals: the screenshots and the video are real recordings of the running project. The mascot and the cards are HTML/CSS written with Claude Code; no AI image generation.
 ```
 
@@ -207,21 +207,21 @@ Leave empty: there is no codelab entry.
 
 Upload `devpost/winky-demo.mp4` to YouTube as **Public** or **Unlisted**, then paste the link.
 
-- Length 2:57.5 (under 3:00), 1920×1080, 30 fps.
+- Length 2:58 (under 3:00), 1920×1080, 30 fps.
 - No music and no third-party logos.
 
 Chapters, if you want them in the YouTube description:
 
 ```
 0:00 Winky: a turn-signal assistant on QNX 8.0
-0:26 How it's built: three AIs
-0:33 Only the driver's voice counts
-0:50 The stalk always wins
-1:06 The intent AI on QNX
-1:42 Why QNX fits
-2:06 Every CPU flooded: the blink holds
-2:23 When things fail
-2:41 The AI listens. The driver decides. QNX keeps the promise.
+0:17 How it's built: three AIs
+0:25 Only the driver's voice counts
+0:46 The stalk always wins
+1:05 The intent AI on QNX
+1:45 Why QNX fits
+2:02 Every CPU flooded: the blink holds
+2:22 When things fail
+2:44 The AI listens. The driver decides. QNX keeps the promise.
 ```
 
 ---
@@ -229,7 +229,7 @@ Chapters, if you want them in the YouTube description:
 ## Before you press Submit
 
 - [ ] Create the public repo **github.com/Sppdd/winky**, push, and check that GitHub shows **MIT** in the About section. LICENSE is already in the folder.
-- [ ] Upload `winky-demo.mp4` to YouTube (2:57, under the limit), then paste the URL in field 15.
+- [ ] Upload `winky-demo.mp4` to YouTube (2:58, under the limit), then paste the URL in field 15.
 - [ ] Upload `thumbnail.jpg` and the 8 gallery images in order, with their captions.
 - [ ] Category: **Automotive & Mobility**.
 - [ ] Paste the project page and repo URL in field 5, and the repo URL in field 8.
