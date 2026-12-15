@@ -8,6 +8,8 @@ assistant, never a replacement. The stalk always wins, and with Winky off the ca
 
 **The AI listens. The driver decides. QNX keeps the promise.**
 
+**Project page:** https://sppdd.github.io/winky/ (demo video, and a practice dashboard that runs in the browser)
+
 ![The driver view on the live QNX target: Winky winks right in time with the lamp, the right arrow is lit, the bubble says "Signalling right. It goes off after the turn.", and the navigation tile shows a right turn in 113 m, "Likely turning · 74%"](docs/screenshot.jpg)
 
 ## How it works

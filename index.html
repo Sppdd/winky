@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Winky · a turn-signal assistant on QNX 8.0</title>
+<meta name="description" content="Winky asks “Right turn ahead. Signal?”, the driver says yes, and QNX blinks the lamp and cancels it when the turn is done.">
+<meta property="og:title" content="Winky · a turn-signal assistant on QNX 8.0">
+<meta property="og:description" content="The AI listens. The driver decides. QNX keeps the promise.">
+<meta property="og:image" content="https://sppdd.github.io/winky/devpost/thumbnail.jpg">
+<style>
+:root { --bg: #0a0b0d; --card: #121418; --line: #24272d; --text: #e9eaec; --muted: #9a9da5; --accent: #ffb020; --ok: #5fd38a; }
+* { box-sizing: border-box; }
+body { margin: 0; background: radial-gradient(ellipse at 20% 0%, #1b1d22 0%, var(--bg) 55%) fixed; color: var(--text);
+  font: 400 18px/1.6 -apple-system, "SF Pro Text", "Helvetica Neue", Segoe UI, sans-serif; }
+a { color: var(--accent); }
+main { max-width: 1080px; margin: 0 auto; padding: 0 24px 80px; }
+header { display: flex; align-items: center; gap: 40px; padding: 72px 0 36px; flex-wrap: wrap; }
+.blob { width: 150px; height: 140px; flex: none; position: relative; border-radius: 48% 48% 44% 44%;
+  background: radial-gradient(circle at 35% 30%, #ffd166, var(--accent) 45%, #e08a00); box-shadow: 0 24px 50px #0009;
+  animation: wink 4s infinite; }
+.blob i { position: absolute; top: 44px; width: 30px; height: 30px; border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 8px #fff, inset 0 0 0 17px #1a1a1a; }
+.blob i:first-child { left: 34px; } .blob i:last-child { right: 34px; animation: lid 4s infinite; }
+@keyframes lid { 0%, 70%, 82%, 100% { height: 30px; top: 44px; } 74%, 78% { height: 6px; top: 56px; box-shadow: none; background: #1a1a1a; } }
+@keyframes wink { 0%, 70%, 82%, 100% { transform: none; } 76% { transform: rotate(-4deg); } }
+.kick { font-size: 14px; letter-spacing: 4px; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+h1 { font-size: clamp(56px, 9vw, 96px); line-height: 1; margin: 6px 0 10px; color: var(--accent); letter-spacing: -3px; }
+.lead { font-size: 22px; max-width: 760px; margin: 0; }
+.motto { font-size: 22px; font-weight: 700; margin: 18px 0 0; } .motto em { font-style: normal; color: var(--accent); }
+.btns { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 26px; }
+.btn { display: inline-block; padding: 12px 20px; border-radius: 12px; border: 1px solid var(--line); background: var(--card);
+  color: var(--text); text-decoration: none; font-weight: 600; }
+.btn.main { background: var(--accent); color: #111; border-color: var(--accent); }
+video { width: 100%; border-radius: 18px; border: 1px solid var(--line); background: #000; display: block; }
+h2 { font-size: 34px; letter-spacing: -1px; margin: 64px 0 8px; }
+h2 + p { color: var(--muted); margin-top: 0; }
+table { width: 100%; border-collapse: collapse; font-size: 17px; }
+td, th { padding: 12px 14px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+th { color: var(--muted); font-weight: 600; font-size: 14px; letter-spacing: 1px; text-transform: uppercase; }
+.why { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin-top: 18px; }
+.box { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; }
+.box b { font-size: 20px; display: block; } .box code { color: var(--muted); font-size: 14px; }
+.box p { margin: 8px 0; color: #c9cbd0; } .box .m { color: var(--accent); font-weight: 600; margin: 0; }
+code { font-family: ui-monospace, Menlo, monospace; }
+pre { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; overflow-x: auto; font-size: 15px; }
+.gal { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.gal img { width: 100%; border-radius: 12px; border: 1px solid var(--line); display: block; }
+.gal figure { margin: 0; } .gal figcaption { color: var(--muted); font-size: 15px; margin-top: 6px; }
+.note { color: var(--muted); font-size: 15px; }
+footer { color: var(--muted); font-size: 15px; border-top: 1px solid var(--line); margin-top: 64px; padding-top: 20px; }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="blob" aria-hidden="true"><i></i><i></i></div>
+  <div style="flex:1;min-width:300px">
+    <div class="kick">QNX Global Hackathon · Automotive &amp; Mobility</div>
+    <h1>Winky</h1>
+    <p class="lead">A turn-signal assistant on QNX 8.0. Before a turn it asks one question, <b>“Right turn ahead. Signal?”</b>
+      The driver says yes, QNX blinks the lamp, and cancels it the moment the turn is done or the driver goes straight.</p>
+    <p class="motto">The AI <em>listens</em>. The driver <em>decides</em>. QNX <em>keeps the promise</em>.</p>
+    <div class="btns">
+      <a class="btn main" href="web/dashboard.html?mock=1">Try the dashboard ▸</a>
+      <a class="btn" href="https://github.com/Sppdd/winky">Code on GitHub</a>
+      <a class="btn" href="#build">Build &amp; run on QNX</a>
+    </div>
+  </div>
+</header>
+
+<video controls preload="metadata" poster="devpost/thumbnail.jpg" src="devpost/winky-demo.mp4"></video>
+<p class="note">Demo video (2:57): a live recording of the QNX 8.0 target on QEMU. The voices are macOS speech synthesis;
+the driver's and the second voice's answers go through Winky's real speech recognition and voiceprint check.
+“Try the dashboard” runs a scripted practice drive in your browser, without QNX.</p>
+
+<h2>An assistant, never a replacement</h2>
+<p>Three rules everything else follows.</p>
+<div class="why">
+  <div class="box"><b>The stalk always wins</b><p>Flick it any time and the lamp follows at once. Winky lets go and stays out of it.</p></div>
+  <div class="box"><b>Only the driver's voice</b><p>Offline speech recognition with a closed grammar, plus a voiceprint check: a passenger's “yes” is ignored.</p></div>
+  <div class="box"><b>Off means a normal car</b><p>If Winky is switched off or its voice process dies, nothing else changes.</p></div>
+</div>
+
+<h2>What it does</h2>
+<p>Every row is shown live in the video.</p>
+<table>
+  <tr><th>Situation</th><th>What happens</th></tr>
+  <tr><td>A turn is coming on the route</td><td>Winky asks, out loud and on screen</td></tr>
+  <tr><td>A passenger says “yes”</td><td>Ignored: the voice doesn't match the enrolled driver</td></tr>
+  <tr><td>The driver says “yes”</td><td>The lamp blinks at 90 a minute, and goes off by itself after the turn</td></tr>
+  <tr><td>The driver flicks the stalk</td><td>The lamp follows instantly; a voice “no” is refused while the stalk holds it</td></tr>
+  <tr><td>The intent AI thinks the driver is going straight</td><td>Winky withdraws the question. A “yes” still counts: the driver overrules the AI</td></tr>
+  <tr><td>The driver goes straight after saying yes</td><td>QNX cancels the signal before it misleads anyone, then “Rerouting”</td></tr>
+  <tr><td>A “yes” spoken too late</td><td>Refused: a late signal is worse than none</td></tr>
+  <tr><td>The voice process or the AI dies</td><td>Winky goes quiet, or asks on the route alone</td></tr>
+</table>
+
+<h2>Why QNX fits</h2>
+<p>A turn signal is a promise to everyone around you, so its timing can't depend on what else is running.</p>
+<div class="why">
+  <div class="box"><b>Hard priorities</b><code>SCHED_FIFO · timer pulse</code>
+    <p>The blink thread (priority 40) sits above the logic (35), the AI (15) and everything else.</p>
+    <p class="m">The blink holds within 1 ms of 667 ms with every CPU core loaded</p></div>
+  <div class="box"><b>Message passing</b><code>MsgSend · name_open · _NTO_CHF_FIXED_PRIORITY</code>
+    <p>The AI asks the signal logic for state and sends its guess back. It can never slow the logic down.</p>
+    <p class="m">AI killed → Winky still works</p></div>
+  <div class="box"><b>Resource manager</b><code>/dev/indicator · io_open</code>
+    <p>The lamp is a QNX device with exactly one writer. No other program can fake a signal.</p>
+    <p class="m">Second writer → “Resource busy”</p></div>
+  <div class="box"><b>Separate processes</b><code>microkernel isolation</code>
+    <p>Voice, AI and lamp each run alone. Any of them can die without taking the others down.</p>
+    <p class="m">Ear lost → quiet in about 1 s</p></div>
+  <div class="box"><b>Fast, bounded reaction</b><code>ClockCycles()</code>
+    <p>From the driver's “yes”, or a deviation, to the lamp switching.</p>
+    <p class="m">Confirm → lamp ≈ 0.02–0.07 ms · cancel ≈ 0.01–0.06 ms</p></div>
+</div>
+<p class="note">Times were measured on the QEMU emulator: compare them with each other, not as hardware figures.</p>
+
+<h2>How it's built</h2>
+<p>Three small AIs, none of which can switch the lamp. They only suggest; the QNX core checks every suggestion.</p>
+<table>
+  <tr><th>Part</th><th>Where</th><th>What it does</th></tr>
+  <tr><td><b>Ear</b> · Vosk speech</td><td>host (the car's mic)</td><td>Offline, closed grammar: yes · no · cancel · signal left/right. Sends one word and its age in ms</td></tr>
+  <tr><td><b>Voiceprint</b> · x-vectors</td><td>host</td><td>Cosine match against the enrolled driver, per phrase</td></tr>
+  <tr><td><b>winky</b></td><td>QNX, priority 35</td><td>Route, prompts and signal logic; blink thread at 40</td></tr>
+  <tr><td><b>intentd</b> · 6-8-1 neural network</td><td>QNX, priority 15</td><td>“Will they really turn?” from speed, deceleration, yaw and distance; trained on 4000 simulated drives</td></tr>
+  <tr><td><b>lampd</b></td><td>QNX resource manager</td><td><code>/dev/indicator</code>, one writer; the stalk and Winky both go through it</td></tr>
+</table>
+<p class="note">The route is real: Tahrir Square to Mansour, Baghdad, 10.4 km, from OpenStreetMap via OSRM.</p>
+
+<h2>Gallery</h2>
+<div class="gal">
+  <figure><img loading="lazy" src="devpost/gallery/g1_driver_yes_accepted.jpg" alt="Dashboard with the right lamp lit and the ear log"><figcaption>A second voice is ignored; the driver's “yes” is accepted.</figcaption></figure>
+  <figure><img loading="lazy" src="devpost/gallery/g2_stalk_wins.jpg" alt="Left lamp lit by the stalk"><figcaption>The stalk always wins.</figcaption></figure>
+  <figure><img loading="lazy" src="devpost/gallery/g3_ai_withdraws_driver_overrules.jpg" alt="Winky signalling after the AI withdrew"><figcaption>The AI withdraws; the driver overrules it.</figcaption></figure>
+  <figure><img loading="lazy" src="devpost/gallery/g6_blink_under_full_cpu_load.jpg" alt="Engineer view under full CPU load"><figcaption>Engineer view: every core loaded, the blink holds.</figcaption></figure>
+</div>
+
+<h2 id="build">Build and run</h2>
+<p>QNX SDP 8.0 · QEMU aarch64le (8 CPUs) · <code>qcc -Vgcc_ntoaarch64le</code>. Full instructions in the <a href="https://github.com/Sppdd/winky#build-and-run">README</a>.</p>
+<pre><code>source ~/qnx800/qnxsdp-env.sh
+make
+scp build/aarch64le/* run.sh root@&lt;target&gt;:/tmp/winky/
+ssh root@&lt;target&gt; 'cd /tmp/winky &amp;&amp; sh run.sh'   # then open http://&lt;target&gt;:8790/
+cd ear &amp;&amp; ./run.sh --enroll &amp;&amp; ./run.sh --url http://&lt;target&gt;:8790</code></pre>
+
+<h2>Known limits</h2>
+<p>Honest about what isn't real yet.</p>
+<ul>
+  <li>The ear runs on the host, because the QEMU target has no microphone.</li>
+  <li>The intent model was trained on simulated drives, and the voiceprint was tested only with synthetic voices.</li>
+  <li>The lamp is a QNX device, not yet a CAN message; the car is a replay of a real route. Not safety-certified.</li>
+</ul>
+
+<footer>Winky · MIT License · built with QNX SDP 8.0 and <a href="https://github.com/crjstobal/qmora">qMora</a> on a Mac ·
+map data © OpenStreetMap contributors</footer>
+</main>
+</body>
+</html>
