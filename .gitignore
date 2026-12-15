@@ -1,0 +1,6 @@
+build/
+.venv/
+__pycache__/
+.claude/
+.DS_Store
+tools/video/out/

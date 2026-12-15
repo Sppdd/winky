@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Winky · title cards</title>
+<!-- Full-frame cards for the demo video (1920x1080). Open with #title, #why, #arch or #end to see one. -->
+<style id="card-style">
+.card { position: fixed; inset: 0; background: radial-gradient(ellipse at 30% 20%, #1b1d22 0%, #0a0b0d 70%); color: #e9eaec;
+  font: 400 30px/1.35 -apple-system, "SF Pro Display", "Helvetica Neue", sans-serif; display: none; z-index: 1000;
+  padding: 90px 120px; box-sizing: border-box; }
+.card.on { display: block; animation: cardin .45s ease-out; }
+@keyframes cardin { from { opacity: 0; transform: scale(1.01); } to { opacity: 1; transform: none; } }
+.card h1 { font-size: 150px; font-weight: 800; letter-spacing: -4px; margin: 0; color: #ffb020; }
+.card h2 { font-size: 64px; font-weight: 700; letter-spacing: -1px; margin: 0 0 14px; }
+.card .sub { font-size: 44px; color: #c9cbd0; margin: 6px 0 0; }
+.card .kick { font-size: 26px; letter-spacing: 5px; text-transform: uppercase; color: #ffb020; font-weight: 600; margin-bottom: 18px; }
+.card .muted { color: #8d9098; }
+.card .rules { margin-top: 80px; display: flex; gap: 28px; }
+.card .rule { flex: 1; border: 1px solid #2a2d33; border-radius: 22px; padding: 30px 34px; background: #121418; }
+.card .rule b { display: block; font-size: 36px; margin-bottom: 8px; color: #fff; }
+.card .rule span { color: #a9acb3; font-size: 28px; }
+.card .blob { position: absolute; right: 150px; top: 120px; width: 270px; height: 250px; border-radius: 48% 48% 44% 44%;
+  background: radial-gradient(circle at 35% 30%, #ffd166, #ffb020 45%, #e08a00); box-shadow: 0 30px 60px #0008; }
+.card .blob::before, .card .blob::after { content: ""; position: absolute; top: 80px; width: 52px; height: 52px; border-radius: 50%;
+  background: #fff; box-shadow: inset 0 0 0 14px #fff, inset 0 0 0 30px #1a1a1a; }
+.card .blob::before { left: 62px; } .card .blob::after { right: 62px; height: 10px; top: 102px; background: #1a1a1a; box-shadow: none; border-radius: 6px; }
+table.why { width: 100%; border-collapse: separate; border-spacing: 0 14px; margin-top: 26px; }
+table.why td { background: #121418; padding: 20px 28px; vertical-align: top; border-top: 1px solid #23262b; border-bottom: 1px solid #23262b; }
+table.why td:first-child { border-left: 1px solid #23262b; border-radius: 18px 0 0 18px; width: 30%; }
+table.why td:last-child { border-right: 1px solid #23262b; border-radius: 0 18px 18px 0; width: 26%; color: #ffb020; font-weight: 600; }
+table.why b { font-size: 33px; color: #fff; display: block; }
+table.why small { font-size: 24px; color: #8d9098; font-family: ui-monospace, Menlo, monospace; }
+table.why td:nth-child(2) { font-size: 28px; color: #c9cbd0; }
+.arch { display: grid; grid-template-columns: 1fr 1.9fr; gap: 40px; margin-top: 34px; }
+.box { border: 1px solid #2a2d33; border-radius: 22px; background: #121418; padding: 26px 30px; }
+.box h3 { margin: 0 0 14px; font-size: 26px; letter-spacing: 4px; text-transform: uppercase; color: #8d9098; font-weight: 600; }
+.proc { border-radius: 14px; background: #1a1d22; padding: 14px 20px; margin: 10px 0; font-size: 27px; }
+.proc b { color: #fff; } .proc em { font-style: normal; color: #ffb020; float: right; font-size: 24px; margin-top: 3px; }
+.proc span { display: block; color: #9a9da5; font-size: 22px; }
+.flow { font-size: 24px; color: #8d9098; margin: 4px 0 4px 20px; font-family: ui-monospace, Menlo, monospace; }
+.end-line { font-size: 66px; font-weight: 700; letter-spacing: -1px; line-height: 1.25; margin-top: 60px; }
+.end-line i { font-style: normal; color: #ffb020; }
+.foot { position: absolute; left: 120px; right: 120px; bottom: 70px; font-size: 26px; color: #8d9098; display: flex; justify-content: space-between; }
+</style>
+</head>
+<body style="margin:0;background:#000">
+
+<section class="card" id="title">
+  <div class="blob"></div>
+  <div class="kick">QNX Global Hackathon · Automotive &amp; Mobility</div>
+  <h1>Winky</h1>
+  <p class="sub">A turn-signal assistant on QNX&nbsp;8.0</p>
+  <p class="sub muted" style="font-size:34px;margin-top:18px">It asks before a turn: “Right turn ahead. Signal?” You say yes. QNX blinks the lamp<br>and cancels it when the turn is done.</p>
+  <div class="rules">
+    <div class="rule"><b>An assistant, never a replacement</b><span>With Winky off, the car is a normal car.</span></div>
+    <div class="rule"><b>The stalk always wins</b><span>The driver's hand overrides Winky instantly.</span></div>
+    <div class="rule"><b>Only the driver's voice</b><span>Offline speech and a voiceprint check, on the car.</span></div>
+  </div>
+  <div class="foot"><span>Live recording: QNX 8.0 on QEMU (aarch64, 8 CPUs) · real route, Baghdad, 10.4 km (OpenStreetMap)</span><span>Voices: macOS speech synthesis</span></div>
+</section>
+
+<section class="card" id="why">
+  <div class="kick">Why QNX fits</div>
+  <h2>A turn signal is a promise. QNX is how you keep it.</h2>
+  <table class="why">
+    <tr><td><b>Hard priorities</b><small>SCHED_FIFO · timer pulse</small></td>
+        <td>The blink thread (priority 40) sits above the logic (35), the AI (15) and anything else. Load can't stretch it.</td>
+        <td>Blink holds within 1 ms of 667 ms with every CPU loaded</td></tr>
+    <tr><td><b>Message passing</b><small>MsgSend · name_open</small></td>
+        <td>The AI asks the signal logic for state and sends its guess back. On a fixed-priority channel, it can never slow the logic.</td>
+        <td>AI killed → Winky still works</td></tr>
+    <tr><td><b>Resource manager</b><small>/dev/indicator · io_open</small></td>
+        <td>The lamp is a QNX device with exactly one writer. No other program can fake a signal.</td>
+        <td>2nd writer → “Resource busy”</td></tr>
+    <tr><td><b>Separate processes</b><small>microkernel isolation</small></td>
+        <td>Voice, AI and the lamp each run alone. If the ear or the AI dies, Winky goes quiet and the stalk still works.</td>
+        <td>Ear lost → quiet in &lt; 1.5 s</td></tr>
+    <tr><td><b>Fast, bounded reaction</b><small>ClockCycles timing</small></td>
+        <td>From the driver's “yes” or a deviation to the lamp switching: a small, measured time.</td>
+        <td>Confirm → lamp ≈ 0.05 ms · cancel ≈ 0.01 ms</td></tr>
+  </table>
+  <div class="foot" style="bottom:40px"><span>Times are from the QEMU emulator: compare them with each other, not as hardware figures.</span></div>
+</section>
+
+<section class="card" id="arch">
+  <div class="kick">How it's built</div>
+  <h2>Three AIs, one rule: the driver decides</h2>
+  <div class="arch">
+    <div class="box"><h3>Mac (the car's microphone)</h3>
+      <div class="proc"><b>Ear</b><span>Vosk offline speech, a closed grammar (yes · no · signal left/right)</span></div>
+      <div class="proc"><b>Voiceprint</b><span>x-vector cosine match: only the enrolled driver counts</span></div>
+      <div class="flow">→ HTTP: one word, + a heartbeat every 250 ms</div>
+    </div>
+    <div class="box"><h3>QNX 8.0 target</h3>
+      <div class="proc"><b>winky</b> · route, prompts, signal logic<em>priority 35</em><span>knows the next maneuver from the route; withdraws or cancels when the driver goes straight</span></div>
+      <div class="proc"><b>blink thread</b> · 90 flashes a minute<em>priority 40</em><span>periodic timer pulse, half-period 333.5 ms</span></div>
+      <div class="proc"><b>intentd</b> · neural network (6-8-1), “will they really turn?”<em>priority 15</em><span>trained on 4000 simulated drives; MsgSend to winky every 100 ms</span></div>
+      <div class="proc"><b>lampd</b> · /dev/indicator resource manager<em>one writer</em><span>the stalk and Winky both go through it; the stalk always wins</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="card" id="end">
+  <div class="blob"></div>
+  <h1>Winky</h1>
+  <p class="end-line">The AI <i>listens</i>.<br>The driver <i>decides</i>.<br>QNX <i>keeps the promise</i>.</p>
+  <div class="foot"><span>Open source (MIT) · QNX SDP 8.0 · qcc · built and run with qMora on a Mac</span><span>github.com/Sppdd/winky</span></div>
+</section>
+
+<script>
+const show = () => { document.querySelectorAll('.card').forEach(c => c.classList.toggle('on', '#' + c.id === (location.hash || '#title'))); };
+addEventListener('hashchange', show); show();
+</script>
+</body>
+</html>

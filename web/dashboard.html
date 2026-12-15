@@ -1,0 +1,661 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Winky · turn-signal assistant on QNX 8.0</title>
+<style>
+:root{
+  --bg:#08090b; --graphite:#15171b; --line:#25282e; --text:#f2f3f5; --muted:#8b9099; --faint:#4b5058;
+  --amber:#ffb020; --amber2:#ffd36b; --green:#33e08b; --red:#ff6161;
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,"Helvetica Neue",Arial,"Noto Sans Arabic",sans-serif;
+  font-variant-numeric:tabular-nums;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+body{display:flex}
+
+/* ================= DRIVER VIEW ================= */
+#drive{flex:1;min-width:0;height:100%;container-type:size;position:relative;
+  background:radial-gradient(60% 70% at 50% 42%,#17181c 0%,#0b0c0f 60%,#060607 100%)}
+/* the cluster is a wide 3:1 band; everything inside is sized in the band's own cq units */
+.cl{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);width:min(90cqw,250cqh);aspect-ratio:3/1;container-type:size;
+  display:grid;grid-template-columns:9cqw 14cqw 1fr 18cqw 9cqw;align-items:center;padding:3cqh 1.5cqw;
+  border-radius:9cqh;border:1px solid #17191d;background:radial-gradient(55% 80% at 50% 45%,#16171b 0%,#0d0e11 70%,#0a0b0d 100%);
+  box-shadow:0 0 80px #000 inset}
+/* turn arrows */
+.ind{width:6cqw;height:auto;justify-self:center}
+.ind path{fill:none;stroke:#1e3a2c;stroke-width:3.5;transition:fill .05s,filter .05s,stroke .05s}
+.ind.armed path{stroke:#2a8a5c}
+.ind{overflow:visible}
+.ind.lit{filter:drop-shadow(0 0 1.6cqh var(--green))}
+.ind.lit path{fill:var(--green);stroke:#b6ffd9}
+/* speed */
+.speed{position:relative;justify-self:center;width:12cqw;aspect-ratio:1;display:grid;place-items:center}
+.speed svg{position:absolute;inset:0;width:100%;height:100%}
+.speed .trk{fill:none;stroke:#1d1f24;stroke-width:5;stroke-linecap:round}
+.speed .val{fill:none;stroke:#e9ebee;stroke-width:5;stroke-linecap:round;transition:stroke-dashoffset .3s}
+.speed div{text-align:center;line-height:1}
+.speed b{display:block;font-size:min(19cqh,5.5cqw);font-weight:300;letter-spacing:-.02em}
+.speed span{display:block;color:var(--muted);font-size:3.6cqh;margin-top:1cqh;letter-spacing:.1em}
+/* centre: Winky */
+.mid{height:100%;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.4cqh}
+.mid svg#wk{height:58cqh;width:auto;max-width:100%;overflow:visible}
+.bubble{position:relative;max-width:46cqw;background:#1a1b20;border:2px solid #2c2e34;color:var(--text);border-radius:3cqh;
+  padding:2.2cqh 3cqh;text-align:center;font-size:5.6cqh;font-weight:600;line-height:1.2;transition:border-color .2s,background .2s}
+.bubble:before{content:"";position:absolute;left:50%;top:-1.6cqh;width:2.8cqh;height:2.8cqh;background:inherit;border-left:inherit;border-top:inherit;transform:translateX(-50%) rotate(45deg)}
+.bubble.ask{border-color:var(--amber);background:#201a0d}
+.bubble.dim{color:#c9ccd2;font-weight:500;font-size:5cqh}
+.pbar{height:.6cqh;border-radius:1cqh;background:#ffffff14;margin-top:1.6cqh;overflow:hidden}
+.pbar i{display:block;height:100%;background:var(--amber);transform-origin:left;transition:transform .12s linear}
+.bubble:not(.ask) .pbar{display:none}
+.quick{display:flex;gap:1.2cqw;justify-content:center;margin-top:1.6cqh}
+.quick button{border:2px solid #3a3d44;background:#202227;border-radius:2cqh;padding:1.2cqh 3cqw;font-size:3.6cqh;font-weight:600}
+.quick button:first-child{border-color:var(--amber);color:var(--amber2)}
+.you{min-height:5cqh;color:var(--muted);font-size:4.2cqh;opacity:0;transition:opacity .25s}
+.you.show{opacity:1}
+.you b{color:var(--text)} .you .ok{color:var(--green)} .you .no{color:#ff9b8a}
+/* nav */
+.nav{justify-self:center;width:16cqw;display:flex;flex-direction:column;gap:2cqh}
+.navtop{display:flex;align-items:center;gap:1.2cqw}
+.navtop svg{width:11cqh;height:11cqh;flex:none}
+.nav .dir{font-size:4.2cqh;color:var(--muted)}
+.nav .dist{font-size:10cqh;font-weight:300;line-height:1}
+.nav .dist small{font-size:.5em;color:var(--muted);margin-left:.3em}
+.nav .name{font-size:3.8cqh;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.likely{font-size:3.4cqh;color:var(--muted);display:flex;flex-direction:column;gap:1cqh}
+.likely i{display:block;height:.7cqh;border-radius:1cqh;background:#ffffff14;overflow:hidden}
+.likely i b{display:block;height:100%;background:#e9ebee;transform-origin:left;transition:transform .3s}
+.likely.off i b{background:transparent}
+#tile{width:100%;aspect-ratio:1.55;border-radius:3cqh;border:1px solid var(--line);display:block;background:#0b0c0f}
+/* bottom strip */
+.strip{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;gap:3cqw;padding:2cqh 0 2.6cqh;
+  border-top:1px solid #131417}
+.strip label{color:var(--faint);font-size:min(1.9cqh,1.1cqw);letter-spacing:.14em;text-transform:uppercase;margin-right:1cqw}
+.seg{display:inline-flex;border:1px solid #2b2e35;border-radius:1.6cqh;overflow:hidden;background:#111215}
+.seg button{border:0;background:none;padding:1.1cqh 2cqw;font-size:min(2cqh,1.1cqw);font-weight:600;color:#c9ccd2}
+.seg button+button{border-left:1px solid #2b2e35}
+.seg button.on{background:#123222;color:#a5ffd2}
+.seg button.press{background:#26292f}
+.sw{display:inline-flex;align-items:center;gap:1cqw;border:0;background:none;font-size:min(2cqh,1.1cqw);color:#c9ccd2;font-weight:600}
+.sw i{width:6.4cqh;height:3.6cqh;border-radius:2cqh;background:#2a2c31;position:relative;transition:background .2s}
+.sw i:after{content:"";position:absolute;top:.4cqh;left:.4cqh;width:2.8cqh;height:2.8cqh;border-radius:50%;background:#9aa0a8;transition:transform .2s,background .2s}
+.sw.on i{background:#5a3f08} .sw.on i:after{transform:translateX(2.8cqh);background:var(--amber)}
+.status{color:var(--muted);font-size:min(1.9cqh,1.05cqw);min-width:18cqw}
+.status i{display:inline-block;width:1.2cqh;height:1.2cqh;border-radius:50%;background:var(--faint);margin-right:.8cqw;vertical-align:middle}
+.status.voice i{background:var(--amber);box-shadow:0 0 1cqh var(--amber)}
+#qnx{position:absolute;top:2cqh;right:1.6cqw;border:1px solid #2b2e35;background:#111215cc;color:var(--muted);border-radius:1.4cqh;
+  padding:.8cqh 1.4cqw;font-size:min(1.9cqh,1.1cqw);font-weight:700;letter-spacing:.08em;z-index:3}
+#qnx:hover{color:var(--text)}
+#qnx kbd{font:inherit;font-weight:400;opacity:.6;margin-left:.6em}
+#reroute{position:absolute;left:50%;top:5cqh;transform:translateX(-50%);display:flex;align-items:center;gap:1cqw;
+  font-size:min(3cqh,1.6cqw);font-weight:600;color:#fff;background:#1a1b20;border:1px solid #2c2e34;border-radius:2cqh;padding:1.2cqh 2cqw}
+.spin{width:2.6cqh;height:2.6cqh;border-radius:50%;border:.4cqh solid #fff3;border-top-color:var(--amber);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#banner{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:30;padding:10px 20px;border-radius:12px;
+  background:#3a1616;border:1px solid #7a2a2a;color:#ffd0d0;font-weight:600;font-size:18px}
+body.offline #drive .cl,body.offline #drive .strip{opacity:.35;filter:grayscale(1);transition:.3s}
+
+/* Winky character */
+#wk .glow{opacity:0;transition:opacity .07s}
+#wk.lit-L .glowL,#wk.lit-R .glowR{opacity:1}
+#wk.lamp-L .glowL,#wk.lamp-R .glowR{opacity:.25}
+#wk.lit-L.lamp-L .glowL,#wk.lit-R.lamp-R .glowR{opacity:1}
+#wk .body{animation:bob 3.2s ease-in-out infinite;transform-box:view-box}
+@keyframes bob{50%{transform:translateY(-5px)}}
+#wk .closed,#wk .brow,#wk .mouth,#wk .zzz,#wk .lid{display:none}
+#wk .m-neutral{display:inline}
+#wk .open{transform-box:fill-box;transform-origin:center;animation:blink 5.5s infinite}
+@keyframes blink{0%,95%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+#wk.wink-L .eyeL .open,#wk.wink-R .eyeR .open{display:none}
+#wk.wink-L .eyeL .closed,#wk.wink-R .eyeR .closed{display:inline}
+#wk .pupils{transition:transform .3s}
+#wk.look-L .pupils{transform:translate(-6px,1px)} #wk.look-R .pupils{transform:translate(6px,1px)}
+#wk .arm{transform-box:view-box;transition:transform .35s cubic-bezier(.3,1.6,.5,1)}
+#wk .armL{transform-origin:52px 150px} #wk .armR{transform-origin:208px 150px}
+#wk.lamp-L .armL{transform:rotate(125deg)} #wk.lamp-R .armR{transform:rotate(-125deg)}
+#wk .bulb{fill:#6b4a10;transition:fill .07s}
+#wk.lit-any .bulb{fill:#fff1b8;filter:drop-shadow(0 0 6px var(--amber))}
+#wk.mood-happy .m-neutral,#wk.mood-worried .m-neutral,#wk.mood-curious .m-neutral,#wk.mood-asleep .m-neutral,#wk.mood-quiet .m-neutral{display:none}
+#wk.mood-happy .m-happy{display:inline}
+#wk.mood-happy .cheek{opacity:.7}
+#wk.mood-worried .m-worried,#wk.mood-worried .b-worried{display:inline}
+#wk.mood-curious .m-o,#wk.mood-curious .b-curious{display:inline}
+#wk.mood-quiet .m-flat,#wk.mood-quiet .lid{display:inline}
+#wk.mood-asleep .open{display:none} #wk.mood-asleep .sleep,#wk.mood-asleep .zzz,#wk.mood-asleep .m-flat{display:inline}
+#wk .sleep{display:none}
+#wk.mood-asleep{filter:grayscale(.85) brightness(.7)}
+#wk.mood-asleep .body{animation-duration:6s}
+#wk .zzz text{animation:zz 3s infinite;opacity:0;fill:#c9d2df;font-weight:700}
+#wk .zzz text:nth-child(2){animation-delay:1s} #wk .zzz text:nth-child(3){animation-delay:2s}
+@keyframes zz{0%{opacity:0;transform:translate(0,0)}30%{opacity:1}100%{opacity:0;transform:translate(14px,-22px)}}
+#wk .waves,#wk .hush{display:none}
+#wk.voice .waves{display:inline} #wk.quiet .hush{display:inline}
+#wk .waves path{fill:none;stroke:var(--amber2);stroke-width:4;stroke-linecap:round;animation:wave 1.6s infinite;opacity:0}
+#wk .waves path:nth-child(2),#wk .waves path:nth-child(5){animation-delay:.25s}
+#wk .waves path:nth-child(3),#wk .waves path:nth-child(6){animation-delay:.5s}
+@keyframes wave{0%{opacity:0}30%{opacity:.85}100%{opacity:0}}
+#wk .ripple{transform-box:fill-box;transform-origin:center;animation:ripple 1.4s infinite}
+@keyframes ripple{0%{transform:scale(.4);opacity:.9}100%{transform:scale(1.6);opacity:0}}
+
+
+
+/* ================= ENGINEER VIEW ================= */
+#eng{width:0;overflow:hidden;height:100%;background:#0d0e11;border-left:1px solid var(--line);transition:width .35s ease;flex:none}
+body.eng #eng{width:clamp(560px,44vw,860px)}
+.ei{width:clamp(560px,44vw,860px);height:100%;display:flex;flex-direction:column;gap:12px;padding:16px 18px;font-size:15px}
+.eh{display:flex;align-items:center;gap:10px}
+.eh b{font-size:18px} .eh b em{font-style:normal;color:var(--amber)}
+.eh .x{margin-left:auto;border:1px solid var(--line);background:#16181c;border-radius:8px;padding:5px 12px;color:var(--muted)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;color:var(--muted);font-size:13px}
+.chips span{border:1px solid var(--line);border-radius:999px;padding:3px 10px}
+.chips span.ok{color:#a5ffd2;border-color:#1f6a46} .chips span.warn{color:var(--amber2);border-color:#5a4313} .chips span.bad{color:#ffb3b3;border-color:#6a2424}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;grid-auto-flow:dense}
+.tile.ai{grid-column:1/-1}
+.airow{display:flex;gap:14px;align-items:center}
+.airow>div{flex:none;min-width:8ch}
+#spark{flex:1;min-width:0;height:52px}
+.tile{background:#14161a;border:1px solid var(--line);border-radius:12px;padding:10px 14px;min-width:0}
+.tile h3{margin:0;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .v{font-size:26px;font-weight:700;margin-top:2px;white-space:nowrap}
+.tile .v small{font-size:13px;color:var(--muted);font-weight:500;margin-left:3px}
+.tile .s{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile.alert .v{color:#ffb3a1} .tile.good .v{color:#a5ffd2}
+.mcap{color:var(--muted);font-size:13px} .mcap b{color:var(--amber)}
+.mapbox{position:relative;flex:0 0 30%;min-height:180px;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+#map{position:absolute;inset:0;width:100%;height:100%}
+.ctl{display:flex;flex-wrap:wrap;gap:6px}
+.btn{border:1px solid #2b2e35;background:#17191d;border-radius:9px;padding:8px 12px;font-weight:600;font-size:14px;white-space:nowrap}
+.btn:hover{background:#1f2227} .btn.on{border-color:var(--amber);color:var(--amber2);background:#241c0c} .btn.press{background:#2b2f36}
+.btn kbd{font:inherit;font-size:11px;color:var(--muted);margin-left:5px}
+.seg2{display:inline-flex;border:1px solid #2b2e35;border-radius:9px;overflow:hidden}
+.seg2 .btn{border:0;border-radius:0}
+.lbl{color:var(--faint);font-size:11px;letter-spacing:.12em;text-transform:uppercase;align-self:center;margin-right:4px}
+.log{flex:1;min-height:0;display:flex;flex-direction:column}
+#log{list-style:none;margin:0;padding:0;overflow:hidden auto;flex:1}
+#log li{display:grid;grid-template-columns:5.4ch 9px 1fr;gap:10px;align-items:baseline;padding:6px 0;border-bottom:1px solid #191b1f}
+#log li>div{min-width:0}
+#log li.new{animation:hl 1.6s} @keyframes hl{from{background:#ffb02022}to{background:transparent}}
+#log time{color:var(--faint);font-size:12px}
+#log i{width:8px;height:8px;border-radius:50%;background:var(--faint);align-self:center}
+#log b{font-weight:600;display:block}
+#log span{color:var(--muted);font-size:13px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#log .c-ok i{background:var(--green)} #log .c-amber i{background:var(--amber)} #log .c-bad i{background:var(--red)} #log .c-blue i{background:#8fb4ff}
+#log .c-bad b{color:#ffc2b5}
+.empty{color:var(--faint)}
+@media (max-width:1400px){ body.eng #eng{width:100%} .ei{width:100vw} body.eng #drive{display:none} }
+</style>
+</head>
+<body>
+<div id="banner" hidden>QNX target not reachable · retrying…</div>
+
+<!-- ============ DRIVER VIEW ============ -->
+<section id="drive">
+  <button id="qnx" title="Engineer view (E)">QNX<kbd>E</kbd></button>
+  <div id="reroute" hidden><div class="spin"></div>Rerouting…</div>
+  <div class="cl">
+    <svg class="ind" id="indL" viewBox="0 0 120 100" aria-label="left indicator"><path d="M6 50 L52 8 L52 31 L114 31 L114 69 L52 69 L52 92 Z" stroke-linejoin="round"/></svg>
+    <div class="speed">
+      <svg viewBox="0 0 100 100"><path class="trk" d="M18 80 A40 40 0 1 1 82 80"/><path class="val" id="spdArc" d="M18 80 A40 40 0 1 1 82 80" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/></svg>
+      <div><b id="spd">–</b><span>KM/H</span></div>
+    </div>
+    <div class="mid">
+      <svg id="wk" viewBox="0 0 260 240" role="img" aria-label="Winky">
+          <defs>
+            <radialGradient id="gBody" cx="40%" cy="30%" r="75%"><stop offset="0" stop-color="#ffe08a"/><stop offset=".55" stop-color="#ffb020"/><stop offset="1" stop-color="#e5850a"/></radialGradient>
+            <radialGradient id="gGlow"><stop offset="0" stop-color="#ffb020" stop-opacity=".85"/><stop offset=".6" stop-color="#ffb020" stop-opacity=".18"/><stop offset="1" stop-color="#ffb020" stop-opacity="0"/></radialGradient>
+          </defs>
+          <ellipse class="glow glowL" cx="40" cy="125" rx="120" ry="120" fill="url(#gGlow)"/>
+          <ellipse class="glow glowR" cx="220" cy="125" rx="120" ry="120" fill="url(#gGlow)"/>
+          <ellipse cx="130" cy="226" rx="72" ry="9" fill="#000" opacity=".4"/>
+          <g class="body">
+            <g class="waves">
+              <path d="M18 104 Q8 122 18 140"/><path d="M8 94 Q-6 122 8 150"/><path d="M-2 84 Q-20 122 -2 160"/>
+              <path d="M242 104 Q252 122 242 140"/><path d="M252 94 Q266 122 252 150"/><path d="M262 84 Q280 122 262 160"/>
+            </g>
+            <g class="arm armL"><ellipse cx="44" cy="172" rx="11" ry="22" fill="#eb9a10"/></g>
+            <g class="arm armR"><ellipse cx="216" cy="172" rx="11" ry="22" fill="#eb9a10"/></g>
+            <path d="M130 48 Q127 28 141 18" stroke="#e5850a" stroke-width="5" fill="none" stroke-linecap="round"/>
+            <circle class="bulb" cx="143" cy="15" r="8.5" stroke="#e5850a" stroke-width="2.5"/>
+            <ellipse cx="104" cy="224" rx="20" ry="9" fill="#d97c06"/><ellipse cx="156" cy="224" rx="20" ry="9" fill="#d97c06"/>
+            <path d="M130 46 C198 46 230 94 228 150 C226 200 188 220 130 220 C72 220 34 200 32 150 C30 94 62 46 130 46 Z" fill="url(#gBody)"/>
+            <ellipse cx="104" cy="80" rx="34" ry="14" fill="#fff" opacity=".28" transform="rotate(-18 104 80)"/>
+            <ellipse class="cheek" cx="76" cy="164" rx="14" ry="8" fill="#ff6f4f" opacity=".35"/>
+            <ellipse class="cheek" cx="184" cy="164" rx="14" ry="8" fill="#ff6f4f" opacity=".35"/>
+            <g class="eyeL">
+              <g class="open"><ellipse cx="98" cy="126" rx="24" ry="28" fill="#fff"/><g class="pupils"><circle cx="99" cy="131" r="13" fill="#1d1a22"/><circle cx="104" cy="124" r="4.5" fill="#fff"/></g></g>
+              <path class="closed" d="M76 132 Q98 110 120 132" stroke="#1d1a22" stroke-width="6.5" fill="none" stroke-linecap="round"/>
+              <path class="sleep" d="M78 130 Q98 142 118 130" stroke="#1d1a22" stroke-width="5" fill="none" stroke-linecap="round"/>
+              <path class="lid" d="M73 124 Q98 92 123 124 Z" fill="#f2a516"/>
+            </g>
+            <g class="eyeR">
+              <g class="open"><ellipse cx="162" cy="126" rx="24" ry="28" fill="#fff"/><g class="pupils"><circle cx="163" cy="131" r="13" fill="#1d1a22"/><circle cx="168" cy="124" r="4.5" fill="#fff"/></g></g>
+              <path class="closed" d="M140 132 Q162 110 184 132" stroke="#1d1a22" stroke-width="6.5" fill="none" stroke-linecap="round"/>
+              <path class="sleep" d="M142 130 Q162 142 182 130" stroke="#1d1a22" stroke-width="5" fill="none" stroke-linecap="round"/>
+              <path class="lid" d="M137 124 Q162 92 187 124 Z" fill="#f2a516"/>
+            </g>
+            <path class="brow b-worried" d="M78 98 Q96 96 116 86" stroke="#7a4a05" stroke-width="5" fill="none" stroke-linecap="round"/>
+            <path class="brow b-worried" d="M144 86 Q164 96 182 98" stroke="#7a4a05" stroke-width="5" fill="none" stroke-linecap="round"/>
+            <path class="brow b-curious" d="M80 90 Q98 78 116 88" stroke="#7a4a05" stroke-width="5" fill="none" stroke-linecap="round"/>
+            <path class="brow b-curious" d="M144 88 Q162 78 180 90" stroke="#7a4a05" stroke-width="5" fill="none" stroke-linecap="round"/>
+            <path class="mouth m-neutral" d="M116 170 Q130 181 144 170" stroke="#1d1a22" stroke-width="5" fill="none" stroke-linecap="round"/>
+            <g class="mouth m-happy"><path d="M110 166 Q130 198 150 166 Z" fill="#4a1414" stroke="#1d1a22" stroke-width="3" stroke-linejoin="round"/><ellipse cx="130" cy="184" rx="9" ry="5" fill="#ff7a7a"/></g>
+            <path class="mouth m-worried" d="M113 180 Q121 170 130 177 Q139 184 147 174" stroke="#1d1a22" stroke-width="5" fill="none" stroke-linecap="round"/>
+            <ellipse class="mouth m-o" cx="130" cy="176" rx="7" ry="8" fill="#4a1414" stroke="#1d1a22" stroke-width="3"/>
+            <path class="mouth m-flat" d="M121 174 L139 174" stroke="#1d1a22" stroke-width="5" stroke-linecap="round"/>
+            <g class="hush" transform="translate(196 30)"><circle r="18" fill="#1b222d" stroke="#3a4658" stroke-width="2"/><path d="M-9 -4 h5 l6 -6 v20 l-6 -6 h-5 z" fill="#c9d2df"/><path d="M5 -5 l8 10 M13 -5 l-8 10" stroke="#ff8a7a" stroke-width="2.6" stroke-linecap="round"/></g>
+            <g class="zzz" font-size="22"><text x="200" y="60">z</text><text x="214" y="44">z</text><text x="228" y="28">Z</text></g>
+          </g>
+        </svg>
+      <div class="bubble dim" id="bubble"><div id="say">Connecting…</div><div class="pbar"><i id="pbar"></i></div>
+        <div class="quick" id="quick" hidden><button data-tap="yes">Yes</button><button data-tap="no">No</button></div></div>
+      <div class="you" id="you"></div>
+    </div>
+    <div class="nav">
+      <div class="navtop"><svg id="nextIco" viewBox="0 0 64 64"></svg><div><div class="dir" id="nextDir">–</div><div class="dist" id="nextDist">–</div></div></div>
+      <div class="name" id="nextName" dir="auto"></div>
+      <div class="likely" id="likely"><span>–</span><i><b></b></i></div>
+      <canvas id="tile"></canvas>
+    </div>
+    <svg class="ind" id="indR" viewBox="0 0 120 100" aria-label="right indicator"><path d="M114 50 L68 8 L68 31 L6 31 L6 69 L68 69 L68 92 Z" stroke-linejoin="round"/></svg>
+  </div>
+    <div class="strip">
+      <span><label>Indicator stalk</label><span class="seg" id="stalk">
+        <button data-stalk="left">◀ Left</button><button data-stalk="off">Off</button><button data-stalk="right">Right ▶</button></span></span>
+      <button class="sw on" id="sw"><i></i><span>Winky</span></button>
+      <span class="status" id="status"><i></i><span>–</span></span>
+    </div>
+</section>
+
+<!-- ============ ENGINEER VIEW ============ -->
+<aside id="eng">
+  <div class="ei">
+    <div class="eh"><b>Engineer view · <em>QNX 8.0</em></b><span class="chips" id="chips"></span><button class="x" id="engClose">Close (E)</button></div>
+    <div class="mcap"><b>Measured live on QNX 8.0</b> · signal logic and lamp blink in SCHED_FIFO threads</div>
+    <div class="metrics">
+      <div class="tile"><h3>Confirm → lamp</h3><div class="v"><span id="mC">–</span><small>ms</small></div><div class="s" id="mCs">max – · n 0</div></div>
+      <div class="tile"><h3>Cancel</h3><div class="v"><span id="mX">–</span><small>ms</small></div><div class="s" id="mXs">max – · n 0</div></div>
+      <div class="tile"><h3>Blink period</h3><div class="v"><span id="mB">–</span><small>ms</small></div><div class="s" id="mBs">target 667 · n 0</div></div>
+      <div class="tile" id="tLate"><h3>Late rejected</h3><div class="v" id="mL">0</div><div class="s">a late signal is worse than none</div></div>
+      <div class="tile" id="tDrv"><h3>Driver was first</h3><div class="v" id="mD">0</div><div class="s">stalk before prompt: Winky quiet</div></div>
+      <div class="tile ai"><h3>Intent AI (on QNX, priority 15)</h3>
+        <div class="airow"><div><div class="v"><span id="aiP">–</span></div><div class="s" id="aiS">–</div></div><canvas id="spark"></canvas></div></div>
+      <div class="tile"><h3>Phase · lamp</h3><div class="v" id="mP" style="font-size:20px">–</div><div class="s" id="mPs">–</div></div>
+    </div>
+    <div class="mapbox"><canvas id="map"></canvas></div>
+    <div class="ctl">
+      <span class="lbl">Demo</span>
+      <button class="btn" id="cPlay">Pause</button>
+      <button class="btn" data-cmd="reset">Reset</button>
+      <span class="seg2"><button class="btn" data-x="1">1x</button><button class="btn" data-x="2">2x</button><button class="btn" data-x="4">4x</button><button class="btn" data-x="8">8x</button></span>
+      <button class="btn" data-cmd="deviate">Deviate</button>
+      <button class="btn" id="cLoad">Load on</button>
+      <button class="btn" id="cMute">Mute ear</button>
+    </div>
+    <div class="ctl">
+      <span class="lbl">Answer (tap)</span>
+      <button class="btn" data-tap="yes">Yes<kbd>Y</kbd></button><button class="btn" data-tap="no">No<kbd>N</kbd></button>
+      <button class="btn" data-tap="left">Left<kbd>L</kbd></button><button class="btn" data-tap="right">Right<kbd>R</kbd></button>
+      <span class="lbl" style="margin-left:10px">Stalk</span><span class="lbl" style="text-transform:none;letter-spacing:0">A / S / D</span>
+    </div>
+    <div class="log"><span class="lbl" style="margin-bottom:6px">Event log</span><ol id="log"><li class="empty">No events yet</li></ol></div>
+  </div>
+</aside>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const MOCK = new URLSearchParams(location.search).get('mock') === '1';
+const f1 = v => (v == null || !isFinite(v) ? '–' : Number(v).toFixed(1));
+const setT = (el, t) => { if (el.textContent !== t) el.textContent = t; };
+const setH = (el, h) => { if (el.innerHTML !== h) el.innerHTML = h; };
+const sideWord = s => (s === 'L' ? 'left' : s === 'R' ? 'right' : '');
+
+let S = null, ROUTE = null, lastOk = 0, fails = 0;
+const T0 = performance.now();
+const retry = (url, n = 2) => getJSON(url).catch(e => (n > 0 ? new Promise(r => setTimeout(r, 120)).then(() => retry(url, n - 1)) : Promise.reject(e)));
+let lastEvT = null, moodUntil = 0, mood = '', you = null, sayOverride = null, promptD0 = { id: null, d: 0 };
+
+async function getJSON(url, ms = 1000) {
+  const ac = new AbortController(), to = setTimeout(() => ac.abort(), ms);
+  try {
+    const r = await fetch(url, { signal: ac.signal, cache: 'no-store' });
+    if (!r.ok) throw new Error(r.status);
+    return await r.json();
+  } finally { clearTimeout(to); }
+}
+
+// ---------- polling ----------
+async function poll() {
+  const t0 = performance.now();
+  try { const s = await getJSON('state', 900); lastOk = performance.now(); fails = 0; render(s); }
+  catch (e) { fails++; }
+  // the QNX http thread sometimes resets a connection when two clients poll at once: only ~2 s of continuous failure counts
+  const off = fails > 0 && performance.now() - (lastOk || T0) > 2000;
+  $('banner').hidden = !off; document.body.classList.toggle('offline', off && !!S);
+  setTimeout(poll, Math.max(0, 100 - (performance.now() - t0)));
+}
+async function loadRoute() {
+  try { setRoute(await getJSON('route', 4000)); } catch (e) { setTimeout(loadRoute, 2000); }
+}
+const cmd = (a, extra = '') => retry('cmd?a=' + a + extra).then(render).catch(() => {});
+const intent = (c, src) => retry(`intent?cmd=${c}&src=${src}&age_ms=0`).catch(() => ({ accepted: false, reason: 'unreachable' }));
+
+// ---------- render ----------
+const EV = {
+  prompt: ['Winky asked', 'amber'], confirm: ['Driver confirmed', 'ok'], lamp_on: ['Indicator on', 'ok'], lamp_off: ['Indicator off', ''],
+  cancel_turn_done: ['Cancelled: turn done', 'blue'], cancel_deviation: ['Cancelled: driver went straight', 'blue'],
+  cancel_driver: ['Cancelled by driver', 'blue'], expired: ['No answer, no signal', ''], late_rejected: ['Late answer rejected', 'bad'],
+  wrong_side_rejected: ['Wrong side rejected', 'bad'], ear_lost: ['Voice lost: Winky goes quiet', 'bad'], ear_back: ['Voice back', 'ok'],
+  load_on: ['CPU load on', 'amber'], load_off: ['CPU load off', ''], deviate: ['Deviation armed', 'amber'], reroute: ['Rerouted', 'blue'],
+  stalk_left: ['Stalk: left', 'blue'], stalk_right: ['Stalk: right', 'blue'], stalk_off: ['Stalk: off', 'blue'],
+  driver_signalled: ['Driver already signalled', 'ok'], intent_quiet: ['AI: Winky stays quiet', 'amber'], winky_off: ['Winky switched off', ''], winky_on: ['Winky switched on', 'ok']
+};
+const PHASE = { idle: 'Idle', prompt: 'Asking', on: 'Signal on', cancelled: 'Cancelled', expired: 'No answer', rerouting: 'Rerouting' };
+const fmtT = ms => { const s = ms / 1000, m = Math.floor(s / 60); return `${m % 100}:${(s % 60).toFixed(1).padStart(4, '0')}`; };
+const cmdOf = e => e.cmd || ((e.text || '').match(/\b(yes|no|cancel|left|right)\b/i) || [])[1];
+
+function render(s) {
+  if (!s || !s.car) return;
+  const first = !S; S = s;
+  const ev = s.events || [];
+  const newest = ev.length ? ev[ev.length - 1].t_ms : 0;
+  if (first) lastEvT = newest;
+  else if (newest > lastEvT || (ev.length && $('log').children.length !== ev.length)) {
+    for (const e of ev) if (e.t_ms > lastEvT) onEvent(e);
+    renderLog(ev, lastEvT); lastEvT = Math.max(lastEvT, newest);
+  }
+  if (first) renderLog(ev, Infinity);
+  const now = performance.now();
+  const on = s.winky_on !== false, quiet = s.mode !== 'voice';
+  const lit = !!s.lit && s.lamp !== 'off';
+
+  // Winky
+  let m = '';
+  if (!on) m = 'asleep';
+  else if (now < moodUntil) m = mood;
+  else if (s.phase === 'prompt') m = 'curious';
+  else if (s.phase === 'rerouting') m = 'worried';
+  else if (quiet) m = 'quiet';
+  const look = s.phase === 'prompt' && s.prompt ? s.prompt.side : (s.lamp !== 'off' ? s.lamp : '');
+  const cls = ['mood-' + (m || 'neutral'), on ? (quiet ? 'quiet' : 'voice') : '',
+    s.lamp !== 'off' && on ? 'lamp-' + s.lamp : '', lit && on ? 'lit-' + s.lamp + ' wink-' + s.lamp + ' lit-any' : '',
+    look ? 'look-' + look : ''].join(' ');
+  if ($('wk').getAttribute('class') !== cls) $('wk').setAttribute('class', cls);
+
+  // speech bubble
+  let say, ask = false, frac = 0;
+  if (!on) say = 'Winky is off. The stalk works as always.';
+  else if (sayOverride && now < sayOverride.until) say = sayOverride.text;
+  else if (s.phase === 'prompt' && s.prompt) {
+    say = s.prompt.text; ask = true;
+    if (promptD0.id !== s.prompt.id) promptD0 = { id: s.prompt.id, d: s.next ? s.next.dist : 0 };
+    frac = s.next && promptD0.d > 15 ? Math.max(0, Math.min(1, (s.next.dist - 15) / (promptD0.d - 15))) : 0;
+  }
+  else if (s.phase === 'rerouting') say = 'You went another way, so the signal is off.';
+  else if (s.lamp !== 'off') say = s.lamp_by === 'stalk' ? `You're signalling ${sideWord(s.lamp)}. I'll stay quiet.` : `Signalling ${sideWord(s.lamp)}. It goes off after the turn.`;
+  else if (s.phase === 'expired') say = 'No answer, so no signal.';
+  else if (s.phase === 'cancelled') say = 'Signal off.';
+  else if (quiet) say = 'I can\'t hear you, so I\'ll stay quiet.';
+  else if (s.next) say = 'Listening.';
+  else say = 'You have arrived.';
+  setT($('say'), say);
+  $('bubble').className = 'bubble' + (ask ? ' ask' : ' dim');
+  $('pbar').style.transform = `scaleX(${frac.toFixed(3)})`;
+  $('quick').hidden = !(ask && quiet);
+
+  const y = $('you');
+  if (you && now < you.until) {
+    setH(y, `You: <b>“${you.cmd}”</b> <span>(${you.src})</span>` + (you.ok === true ? ' <span class="ok">✓</span>' : you.ok === false ? ` <span class="no">✗ ${you.reason}</span>` : ''));
+    y.classList.add('show');
+  } else y.classList.remove('show');
+
+  // arrows + speed
+  for (const side of ['L', 'R']) {
+    const act = s.lamp === side;
+    $('ind' + side).setAttribute('class', 'ind' + (act ? ' armed' : '') + (act && lit ? ' lit' : ''));
+  }
+  const kmh = Math.round((s.car.spd || 0) * 3.6);
+  setT($('spd'), String(kmh));
+  $('spdArc').style.strokeDashoffset = String(100 - Math.min(100, kmh / 60 * 100));
+
+  // nav
+  const nx = s.next;
+  if (nx) {
+    setT($('nextDir'), nx.type === 'uturn' ? 'U-turn' : nx.side === 'L' ? 'Left' : 'Right');
+    setH($('nextDist'), `${Math.max(0, Math.round(nx.dist))}<small>m</small>`);
+    setT($('nextName'), (nx.name || '').replace(/_/g, ' ')); // route.txt stores spaces as _
+    setIcon(nx.type === 'uturn' ? 'U' : nx.side);
+  } else { setT($('nextDir'), 'Arrived'); setT($('nextDist'), ''); setT($('nextName'), ''); setIcon(''); }
+  $('reroute').hidden = s.phase !== 'rerouting';
+
+  // strip
+  document.querySelectorAll('[data-stalk]').forEach(b => b.classList.toggle('on', s.lamp_by === 'stalk' &&
+    ((b.dataset.stalk === 'left' && s.lamp === 'L') || (b.dataset.stalk === 'right' && s.lamp === 'R'))));
+  $('sw').classList.toggle('on', on);
+  $('status').className = 'status' + (on && !quiet ? ' voice' : '');
+  setT($('status').querySelector('span'), !on ? 'Winky off' : quiet ? 'Quiet · tap to answer' : 'Voice · listening');
+
+  // engineer view
+  const ear = s.ear || {}, mt = s.metrics || {};
+  setH($('chips'), [
+    [on ? 'ok' : 'warn', on ? 'Winky on' : 'Winky off'], [quiet ? 'warn' : 'ok', quiet ? 'Quiet' : 'Voice'],
+    [ear.muted ? 'warn' : ear.alive ? 'ok' : 'bad', (ear.muted ? 'Ear muted' : ear.alive ? 'Ear alive' : 'Ear lost') + (ear.hb_age_ms != null && ear.alive ? ` ${ear.hb_age_ms} ms` : '')],
+    [s.load ? 'warn' : '', s.load ? 'CPU load ON' : 'Load off'], ['', MOCK ? 'mock data' : 'live']
+  ].map(([c, t]) => `<span class="${c}">${t}</span>`).join(''));
+  const c = mt.confirm_to_lamp_ms || {}, x = mt.cancel_ms || {}, b = mt.blink_period_ms || {};
+  setT($('mC'), c.n ? f1(c.last) : '–'); setT($('mCs'), `max ${c.n ? f1(c.max) : '–'} · n ${c.n || 0}`);
+  setT($('mX'), x.n ? f1(x.last) : '–'); setT($('mXs'), `max ${x.n ? f1(x.max) : '–'} · n ${x.n || 0}`);
+  setT($('mB'), b.n ? `${f1(b.min)}–${f1(b.max)}` : '–'); setT($('mBs'), `target 667 · n ${b.n || 0}`);
+  setT($('mL'), String(mt.late_rejected || 0)); $('tLate').classList.toggle('alert', mt.late_rejected > 0);
+  setT($('mD'), String(mt.driver_signalled || 0)); $('tDrv').classList.toggle('good', mt.driver_signalled > 0);
+  setT($('mP'), PHASE[s.phase] || s.phase);
+  // intent AI
+  const ai = s.intent, aiOn = !!(ai && ai.alive && ai.p_turn != null);
+  const lk = $('likely');
+  lk.hidden = !nx || !on;
+  lk.classList.toggle('off', !aiOn);
+  setT(lk.querySelector('span'), !aiOn ? 'AI off · asking on route' :
+    `${ai.p_turn >= 0.6 ? 'Likely turning' : ai.p_turn < 0.3 ? 'Going straight?' : 'Not sure'} · ${Math.round(ai.p_turn * 100)}%`);
+  lk.querySelector('b').style.transform = `scaleX(${aiOn ? ai.p_turn : 0})`;
+  setT($('aiP'), aiOn ? ai.p_turn.toFixed(2) : '–');
+  setT($('aiS'), !ai ? 'no intent field' : ai.alive ? `alive · ${ai.age_ms} ms old` : 'not alive: asking on route');
+  SPARK.push([performance.now(), aiOn ? ai.p_turn : null]);
+  while (SPARK.length && SPARK[0][0] < performance.now() - 10000) SPARK.shift();
+  drawSpark();
+  setT($('mPs'), s.lamp === 'off' ? 'lamp off' : `lamp ${s.lamp} by ${s.lamp_by || '?'} · ${lit ? 'lit' : 'dark'}`);
+  setT($('cPlay'), s.playing ? 'Pause' : 'Play'); $('cPlay').classList.toggle('on', !s.playing);
+  document.querySelectorAll('[data-x]').forEach(bt => bt.classList.toggle('on', +bt.dataset.x === +s.speed_x));
+  setT($('cLoad'), s.load ? 'Load off' : 'Load on'); $('cLoad').classList.toggle('on', !!s.load);
+  setT($('cMute'), ear.muted ? 'Unmute ear' : 'Mute ear'); $('cMute').classList.toggle('on', !!ear.muted);
+
+  setCar(s.car);
+}
+
+const SPARK = [];
+function drawSpark() {
+  const el = $('spark'); if (!el.offsetWidth) return;
+  const dpr = devicePixelRatio || 1, w = el.clientWidth, h = el.clientHeight, c = el.getContext('2d');
+  if (el.width !== Math.round(w * dpr)) { el.width = Math.round(w * dpr); el.height = Math.round(h * dpr); }
+  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+  const now = performance.now(), X = t => w - (now - t) / 10000 * w, Y = p => h - 2 - p * (h - 4);
+  c.font = '10px -apple-system,sans-serif'; c.fillStyle = '#6b7078';
+  for (const [p, col] of [[0.3, '#ff9b8a66'], [0.6, '#33e08b66']]) {
+    c.strokeStyle = col; c.setLineDash([4, 4]); c.beginPath(); c.moveTo(0, Y(p)); c.lineTo(w, Y(p)); c.stroke();
+    c.fillText(p.toFixed(1), 2, Y(p) - 2);
+  }
+  c.setLineDash([]); c.strokeStyle = '#ffb020'; c.lineWidth = 2; c.beginPath();
+  let pen = false;
+  for (const [t, p] of SPARK) { if (p == null) { pen = false; continue; } pen ? c.lineTo(X(t), Y(p)) : c.moveTo(X(t), Y(p)); pen = true; }
+  c.stroke();
+}
+
+function onEvent(e) {
+  const now = performance.now(), k = e.kind;
+  if (k === 'confirm' || k === 'driver_signalled') { mood = 'happy'; moodUntil = now + 2500; }
+  if (k === 'late_rejected' || k === 'cancel_deviation') { mood = 'worried'; moodUntil = now + 3000; }
+  if (k === 'driver_signalled') sayOverride = { text: 'You already signalled. Nice!', until: now + 3500 };
+  if (k === 'intent_quiet') sayOverride = { text: 'Looks like you\'re going straight. I\'ll stay quiet.', until: now + 3500 };
+  if (k === 'confirm' && /overrul/i.test(e.text || '')) sayOverride = { text: 'Okay, you decide. Signalling.', until: now + 3000 };
+  if (k === 'cancel_turn_done') sayOverride = { text: 'Turn done. Signal off.', until: now + 2000 };
+  if ((k === 'confirm' || k === 'late_rejected' || k === 'cancel_driver' || k === 'wrong_side_rejected') && e.src !== 'tap') {
+    const c = cmdOf(e);
+    if (c) you = { cmd: c, src: e.src || 'voice', ok: k === 'confirm' ? true : k === 'cancel_driver' ? null : false,
+                   reason: k === 'late_rejected' ? 'too late' : 'rejected', until: now + 4000 };
+  }
+}
+
+function renderLog(ev, lastT) {
+  const ol = $('log');
+  if (!ev.length) { ol.innerHTML = '<li class="empty">No events yet</li>'; return; }
+  const frag = document.createDocumentFragment();
+  for (let i = ev.length - 1; i >= 0; i--) {
+    const e = ev[i], d = EV[e.kind] || [e.kind, ''];
+    const li = document.createElement('li');
+    li.className = 'c-' + (d[1] || 'none') + (e.t_ms > lastT ? ' new' : '');
+    li.innerHTML = '<time></time><i></i><div><b></b><span dir="auto"></span></div>';
+    li.querySelector('time').textContent = fmtT(e.t_ms);
+    li.querySelector('b').textContent = d[0];
+    li.querySelector('span').textContent = e.text || '';
+    frag.appendChild(li);
+  }
+  ol.replaceChildren(frag);
+}
+
+const W = 'stroke="#f2f3f5" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"';
+const ICONS = {
+  L: `<path d="M40 58 V30 Q40 22 32 22 H14" ${W}/><path d="M22 10 L8 22 L22 34" ${W}/>`,
+  R: `<path d="M24 58 V30 Q24 22 32 22 H50" ${W}/><path d="M42 10 L56 22 L42 34" ${W}/>`,
+  U: `<path d="M40 58 V24 Q40 10 28 10 Q16 10 16 24 V40" ${W}/><path d="M6 32 L16 44 L26 32" ${W}/>`,
+  '': '<circle cx="32" cy="32" r="12" fill="#f2f3f5"/>'
+};
+function setIcon(k) { const el = $('nextIco'); if (el.dataset.k !== k) { el.dataset.k = k; el.innerHTML = ICONS[k] || ICONS['']; } }
+
+// ---------- maps (driver tile + engineer map share one painter) ----------
+let P = [], MAN = [], kx = 1, ky = 110540, lat0 = 0, lon0 = 0;
+const car = { from: null, to: null, t: 0, cur: null };
+const xy = (lat, lon) => [(lon - lon0) * kx, (lat - lat0) * ky];
+const MAPS = [
+  { el: $('tile'), span: 520, view: null, labels: false },
+  { el: $('map'), span: 950, view: null, labels: true }
+];
+
+function setRoute(r) {
+  ROUTE = r;
+  lat0 = r.points.reduce((a, p) => a + p[0], 0) / r.points.length; lon0 = r.points.reduce((a, p) => a + p[1], 0) / r.points.length;
+  kx = 111320 * Math.cos(lat0 * Math.PI / 180);
+  P = r.points.map(p => { const [x, y] = xy(p[0], p[1]); return { x, y, s: p[2] }; });
+  MAN = r.maneuvers.map((m, i) => { const [x, y] = xy(m.lat, m.lon); return Object.assign({ x, y, i }, m); });
+}
+function setCar(c) {
+  if (!ROUTE) return;
+  const [x, y] = xy(c.lat, c.lon), to = { x, y, h: c.hdg || 0, s: c.s || 0 };
+  const cur = car.cur || to;
+  car.from = Math.hypot(cur.x - x, cur.y - y) > 150 ? to : { ...cur }; car.to = to; car.t = performance.now();
+}
+function lerpCar(now) {
+  if (!car.to) return null;
+  const a = Math.min(1, (now - car.t) / 110), f = car.from, t = car.to, dh = ((t.h - f.h + 540) % 360) - 180;
+  return car.cur = { x: f.x + (t.x - f.x) * a, y: f.y + (t.y - f.y) * a, h: f.h + dh * a, s: f.s + (t.s - f.s) * a };
+}
+function frame(now) {
+  requestAnimationFrame(frame);
+  const c = ROUTE ? lerpCar(now) || { x: P[0].x, y: P[0].y, h: 0, s: 0 } : null;
+  for (const M of MAPS) if (M.el.offsetWidth) paint(M, c, now);
+}
+function paint(M, c, now) {
+  const el = M.el, ctx = el.getContext('2d'), dpr = devicePixelRatio || 1, w = el.clientWidth, h = el.clientHeight;
+  if (el.width !== Math.round(w * dpr) || el.height !== Math.round(h * dpr)) { el.width = Math.round(w * dpr); el.height = Math.round(h * dpr); }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#0b0c0f'; ctx.fillRect(0, 0, w, h);
+  if (!c) return;
+  const mpp = M.span / Math.min(w, h), hr = c.h * Math.PI / 180, look = M.span * 0.16;
+  const tx = c.x + Math.sin(hr) * look, ty = c.y + Math.cos(hr) * look;
+  if (!M.view || Math.hypot(M.view.x - tx, M.view.y - ty) > 600) M.view = { x: tx, y: ty };
+  M.view.x += (tx - M.view.x) * 0.06; M.view.y += (ty - M.view.y) * 0.06;
+  const v = M.view, sx = x => w / 2 + (x - v.x) / mpp, sy = y => h / 2 - (y - v.y) / mpp;
+  const off = S && S.car.off_route, k = P.findIndex(p => p.s > c.s), split = k < 0 ? P.length : k;
+  ctx.lineJoin = ctx.lineCap = 'round';
+  const line = (a, b, head, tail) => { ctx.beginPath(); if (head) ctx.moveTo(sx(head.x), sy(head.y)); for (let i = a; i < b; i++) ctx.lineTo(sx(P[i].x), sy(P[i].y)); if (tail) ctx.lineTo(sx(tail.x), sy(tail.y)); };
+  line(0, P.length); ctx.strokeStyle = '#000'; ctx.lineWidth = 14; ctx.stroke();
+  line(0, split, null, off ? null : c); ctx.strokeStyle = '#2c2f35'; ctx.lineWidth = 7; ctx.stroke();
+  line(split, P.length, off ? null : c); ctx.strokeStyle = '#d9dce1'; ctx.lineWidth = 7; ctx.stroke();
+
+  const ni = S && S.next ? S.next.i : -1;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const m of MAN) {
+    const X = sx(m.x), Y = sy(m.y);
+    if (X < -40 || Y < -40 || X > w + 40 || Y > h + 40 || (m.s_m < c.s - 1 && m.i !== ni)) continue;
+    const nxt = m.i === ni;
+    if (nxt) { const f = (now / 900) % 1; ctx.strokeStyle = `rgba(255,176,32,${1 - f})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(X, Y, 15 + 9 * f, 0, 7); ctx.stroke(); }
+    ctx.fillStyle = nxt ? '#ffb020' : '#1b1d22'; ctx.strokeStyle = nxt ? '#ffe3a0' : '#8b9099'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(X, Y, nxt ? 13 : 10, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = nxt ? '#241800' : '#f2f3f5'; ctx.font = `700 ${nxt ? 14 : 12}px -apple-system,Segoe UI,sans-serif`;
+    ctx.fillText(m.type === 'uturn' ? 'U' : m.side, X, Y + 1);
+    if (nxt && M.labels && S.next) {
+      const t = `${m.side === 'L' ? 'Left' : 'Right'} · ${Math.round(S.next.dist)} m`;
+      ctx.font = '700 14px -apple-system,Segoe UI,sans-serif';
+      const tw = ctx.measureText(t).width + 18, lx = X + 22, ly = Y - 28;
+      ctx.fillStyle = '#0b0c0fee'; ctx.strokeStyle = '#ffb020'; ctx.lineWidth = 1.5; rr(ctx, lx, ly - 14, tw, 28, 14); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffd36b'; ctx.textAlign = 'left'; ctx.fillText(t, lx + 9, ly + 1); ctx.textAlign = 'center';
+    }
+  }
+  const X = sx(c.x), Y = sy(c.y), lit = S && S.lit && S.lamp !== 'off';
+  ctx.save(); ctx.translate(X, Y); ctx.rotate(hr);
+  ctx.shadowColor = '#000'; ctx.shadowBlur = 10;
+  ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(13, 14); ctx.lineTo(0, 7); ctx.lineTo(-13, 14); ctx.closePath();
+  ctx.fillStyle = '#fff'; ctx.fill(); ctx.shadowBlur = 0; ctx.lineWidth = 2.5; ctx.strokeStyle = off ? '#ff6161' : '#0b0c0f'; ctx.stroke();
+  for (const side of ['L', 'R']) {
+    const on = lit && S.lamp === side, px = side === 'L' ? -11 : 11;
+    ctx.fillStyle = on ? '#ffb020' : '#3a2a0a'; if (on) { ctx.shadowColor = '#ffb020'; ctx.shadowBlur = 14; }
+    ctx.beginPath(); ctx.arc(px, 12, 4, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+  }
+  ctx.restore();
+}
+function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+
+// ---------- controls ----------
+function press(el) { if (!el) return; el.classList.add('press'); setTimeout(() => el.classList.remove('press'), 150); }
+async function tap(c, el) {
+  press(el);
+  const r = await intent(c, 'tap');
+  you = { cmd: c, src: 'tap', ok: r.accepted, reason: (r.reason || 'rejected').replace(/_/g, ' '), until: performance.now() + 4000 };
+  if (r.accepted && (c === 'yes' || c === 'left' || c === 'right')) { mood = 'happy'; moodUntil = performance.now() + 2500; }
+  if (S) render(S);
+}
+async function stalk(c, el) { press(el); await intent(c, 'stalk'); }
+const toggleEng = () => document.body.classList.toggle('eng');
+document.querySelectorAll('[data-tap]').forEach(b => b.onclick = () => tap(b.dataset.tap, b));
+document.querySelectorAll('[data-stalk]').forEach(b => b.onclick = () => stalk(b.dataset.stalk, b));
+document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = () => { press(b); cmd(b.dataset.cmd); });
+document.querySelectorAll('[data-x]').forEach(b => b.onclick = () => cmd('speed', '&x=' + b.dataset.x));
+$('cPlay').onclick = () => cmd(S && S.playing ? 'pause' : 'play');
+$('cLoad').onclick = () => cmd(S && S.load ? 'load_off' : 'load_on');
+$('cMute').onclick = () => cmd(S && S.ear && S.ear.muted ? 'ear_unmute' : 'ear_mute');
+$('sw').onclick = () => cmd(S && S.winky_on === false ? 'winky_on' : 'winky_off');
+$('qnx').onclick = $('engClose').onclick = toggleEng;
+const KEYS = { y: ['tap', 'yes'], n: ['tap', 'no'], l: ['tap', 'left'], r: ['tap', 'right'], a: ['stalk', 'left'], s: ['stalk', 'off'], d: ['stalk', 'right'] };
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+  const key = e.key.toLowerCase();
+  if (key === 'e') { toggleEng(); return; }
+  const k = KEYS[key]; if (!k) return;
+  e.preventDefault();
+  const el = document.querySelector(`#drive [data-${k[0]}="${k[1]}"], #eng [data-${k[0]}="${k[1]}"]`);
+  k[0] === 'tap' ? tap(k[1], el) : stalk(k[1], el);
+});
+if (location.hash === '#eng') document.body.classList.add('eng');
+
+// ---------- start ----------
+(async () => {
+  if (MOCK) {
+    await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'mock.js'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+    await window.WINKY_MOCK_READY;
+  }
+  loadRoute(); poll(); requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

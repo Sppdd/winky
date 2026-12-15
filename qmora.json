@@ -1,0 +1,14 @@
+{
+  "binaries" : [
+    "winky",
+    "lampd",
+    "intentd",
+    "dashboard.html",
+    "route.json",
+    "route.txt"
+  ],
+  "id" : "winky",
+  "name" : "winky",
+  "targetID" : "smart-board",
+  "template" : "resource-manager"
+}
