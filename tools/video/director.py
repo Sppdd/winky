@@ -186,22 +186,14 @@ def show():
     cmd("pause"); cmd("load_off"); cmd("winky_off"); cmd("winky_on"); cmd("ear_unmute"); get("/intent?cmd=off&src=stalk")
     cmd("seek", s=984); cmd("clear")
     hb_on.set(); time.sleep(1.5)
-    js("stage.card('title')"); js("stage.chapter('')"); js("stage.caption('')")
+    js("stage.card(null)"); js("stage.chapter('')"); js("stage.caption('')")
     time.sleep(0.6)
     rec(f"/start?dir={FRAMES}")
     time.sleep(0.4)
 
-    # ---- 0. Title -------------------------------------------------------------------------
-    say("Drivers skip the turn signal on about a quarter of their turns. Winky is a turn signal assistant on QNX 8.0. "
-        "It assists, it never replaces: the stalk always wins.", cap="")
-    js("stage.card('arch')")
-    say("Three small AIs: offline speech, a voiceprint check, and a neural network on QNX that predicts the turn.", cap="")
-    js("stage.card(null)")
-
-    # ---- 1. A turn, a passenger, the driver -----------------------------------------------
-    js("stage.chapter('1 · Only the driver’s voice')")
-    say("A right turn is coming, so Winky asks one question.")
-    js("stage.caption('')")
+    # ---- 1. Cold open: the product working --------------------------------------------------
+    js("stage.chapter('Winky on QNX 8.0')")
+    js("stage.caption('Live recording · QNX 8.0 on QEMU (aarch64, 8 CPUs) · real route, Baghdad (OpenStreetMap)')")
     drive(984, 2)
     s = wait_for(lambda s: s["phase"] == "prompt")
     winky_asks(s)
@@ -209,14 +201,32 @@ def show():
     answer("passenger", "yes")
     time.sleep(0.3)
     answer("driver", "yes")
-    say("A second voice said yes first, and is ignored. The driver's yes counts, and QNX blinks the lamp.", pad=0.1)
+    say("This is Winky, a turn signal assistant on QNX 8.0. Before a turn it asks one question. "
+        "A second voice said yes, and is ignored. The driver's yes counts, and QNX blinks the lamp.", pad=0.1)
     wait_for(lambda s: s["phase"] in ("cancelled", "idle", "done") and s["lamp"] == "off", 30)
-    say("Turn done. Winky switches it off by itself.")
+    say("Turn done. It switches off by itself.")
     cmd("pause"); js("stage.clear()")
 
+    # ---- 2. The problem: footage + cited data -----------------------------------------------
+    js("stage.chapter('The problem')"); js("stage.caption('Same car, assistant off: a right turn')")
+    cmd("winky_off")
+    drive(9901.5, 1)
+    say("Without it, this is how a lot of turns go. The driver slows, turns right, and the cars behind get no warning at all.",
+        cap="Same car, assistant off: a right turn, no signal")
+    wait_for(lambda s: s["car"]["s"] > 9915, 20)
+    cmd("pause")
+    js("""stage.panel(`<div class=big>≈ 25%</div><div>of turns made <b>without signalling</b>, and ≈ 48% of lane changes</div>
+      <div class=src>Ponziani, SAE technical paper 2012-01-0261 (an estimate; the author sells a signalling product)</div>
+      <div class=big style="margin-top:26px">27 s</div><div>distraction can linger <b>after a voice command</b></div>
+      <div class=src>AAA Foundation for Traffic Safety &amp; University of Utah, 2015</div>`)""")
+    say("One SAE study estimated drivers skip the signal on a quarter of their turns, and almost half of their lane changes. "
+        "But a chatty assistant is no fix: AAA found distraction can last twenty seven seconds after a voice command. "
+        "So Winky asks one question, and takes one word.", cap="")
+    js("stage.panel('')"); cmd("winky_on")
+
     # ---- 2. The stalk always wins ---------------------------------------------------------
-    js("stage.chapter('2 · The stalk always wins')")
-    say("Now the driver changes their mind.")
+    js("stage.chapter('The stalk always wins')")
+    say("Winky back on. The driver can always change their mind.")
     js("stage.caption('')")
     drive(9175.4, 2)
     s = wait_for(lambda s: s["phase"] == "prompt")
@@ -233,7 +243,7 @@ def show():
     cmd("pause"); js("stage.clear()")
 
     # ---- 3. The intent AI -----------------------------------------------------------------
-    js("stage.chapter('3 · The intent AI on QNX')")
+    js("stage.chapter('The intent AI on QNX')")
     say("A neural network on QNX reads speed and heading. This driver isn't slowing for the fork.")
     js("stage.caption('')")
     s0 = st(); since = last_event(s0, "intent_quiet"); since_r = last_event(s0, "reroute")
@@ -249,32 +259,26 @@ def show():
     say("Then they go straight on. The signal would now mislead other drivers, so QNX cancels it, and Winky reroutes.")
     cmd("pause"); js("stage.clear()"); js("stage.chapter('')"); js("stage.caption('')")
 
-    # ---- Why QNX --------------------------------------------------------------------------
-    js("stage.card('why')")
-    say("Why QNX? A turn signal is a promise, so its timing can't depend on what else is running. "
-        "The blink has a hard priority above everything. The AI uses message passing, so it can't slow the logic. "
-        "The lamp has exactly one writer. And every part is its own process.", cap="")
-    js("stage.card(null)")
-
     # ---- 4. Under load --------------------------------------------------------------------
     eng(True); time.sleep(0.8)
-    js("stage.chapter('4 · Every CPU flooded')")
+    js("stage.chapter('Measured live · every CPU flooded')")
     js("stage.click('#cLoad')"); cmd("clear")
     log("qnx", "CPU hog on every core, priority 20")
     drive(984, 2)
     s = wait_for(lambda s: s["phase"] == "prompt")
     winky_asks(s)
     answer("driver", "yes")
-    say("Every core is now flooded with busy work. The blink sits above it, and holds within a millisecond of its target.",
+    say("Now the data, measured live. Every core is flooded with busy work, and the blink holds within a millisecond of its target.",
         cap="Engineer view: live numbers from QNX")
     s = st(); b = s["metrics"]["blink_period_ms"]; c = s["metrics"]["confirm_to_lamp_ms"]
     log("qnx", f"blink {b['min']:.2f}–{b['max']:.2f} ms (n {b['n']}) · confirm→lamp {c['max']:.3f} ms")
     print(f"load: blink {b}  confirm {c}")
-    time.sleep(2.5)
+    say(f"Measured just now: from the driver's yes to the lamp, {round(c['max'] * 1000)} microseconds.",
+        cap=f"Blink {b['min']:.2f}–{b['max']:.2f} ms under full load · yes → lamp {c['max'] * 1000:.0f} µs")
     js("stage.click('#cLoad')"); cmd("pause"); js("stage.clear()")
 
     # ---- 5. Faults ------------------------------------------------------------------------
-    js("stage.chapter('5 · When things fail')")
+    js("stage.chapter('Measured live · when things fail')")
     hb_on.clear()
     log("ear", "voice process stopped")
     say("Kill the voice process: Winky goes quiet, nothing else changes.")
@@ -293,6 +297,14 @@ def show():
     say("Switch Winky off, and the stalk works as it always has.")
     js("stage.click('#drive [data-stalk=\"off\"]')"); cmd("winky_on")
     eng(False); js("stage.clear()"); js("stage.chapter('')"); js("stage.caption('')")
+
+    # ---- Why QNX --------------------------------------------------------------------------
+    js("stage.card('why')")
+    say("Why QNX? A turn signal is a promise, so its timing can't depend on what else is running. "
+        "The blink has a hard priority above everything. The AI uses message passing, so it can't slow the logic. "
+        "The lamp has exactly one writer. And every part is its own process.", cap="")
+    js("stage.card(null)")
+
 
     # ---- End ------------------------------------------------------------------------------
     js("stage.card('end')")
