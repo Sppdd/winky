@@ -118,8 +118,11 @@ qnx, qnx-sdp-8.0, qnx-neutrino, qcc, qemu, qmora, c, resource-manager, message-p
 ## 5. "Try it out" links
 
 ```
+https://sppdd.github.io/winky/
 https://github.com/Sppdd/winky
 ```
+
+The project page has the video and a practice dashboard that runs in the browser without QNX.
 
 ## 6. Image gallery (upload in this order)
 
@@ -229,6 +232,6 @@ Chapters, if you want them in the YouTube description:
 - [ ] Upload `winky-demo.mp4` to YouTube (2:57, under the limit), then paste the URL in field 15.
 - [ ] Upload `thumbnail.jpg` and the 8 gallery images in order, with their captions.
 - [ ] Category: **Automotive & Mobility**.
-- [ ] Paste the repo URL in fields 5 and 8.
+- [ ] Paste the project page and repo URL in field 5, and the repo URL in field 8.
 - [ ] Optional: in the "Best use of QNX-specific Technologies" bonus, field 10 is your answer.
 - [ ] Submit before **22:00 Baghdad (2:00 pm ET)**.
